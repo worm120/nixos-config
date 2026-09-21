@@ -1,10 +1,13 @@
 # 主机 nixos_mbp（MacBookPro14,3 / 2017 15"）专属配置。
 # 共用配置见 ../configuration.nix；硬件/文件系统见 ../hardware-configuration-mbp.nix
 # （其中已 import broadcom-43xx.nix，负责 BCM43602 无线网卡固件）。
+# ../wifi-brcm43602.nix 补齐 Apple 板级 NVRAM 校准文件（修复连 WiFi 经常失败）。
 # 与 nixos_zn 的差异：主机名不同、不启用 Steam，另加 hermes 需要的 ffmpeg。
 { pkgs, ... }:
 
 {
+  imports = [ ../wifi-brcm43602.nix ];
+
   networking.hostName = "nixos_mbp";
 
   # T1 触控栏（2017 MacBookPro14,3）—— 默认不启用。
