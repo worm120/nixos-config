@@ -48,7 +48,9 @@ lib.mkIf hyprEnable {
       -- ============================================================
 
       -- ---------- 常用程序 ----------
-      local mod         = "SUPER"
+      -- 主修饰键：ALT。注意鼠标拖拽/缩放仍留在 SUPER（Windows 键）上——
+      -- ALT + 左键 在 Blender 里是旋转视图、ALT + 右键 是缩放，不能让 WM 抢走。
+      local mod         = "ALT"
       local terminal    = "wezterm"
       local menu        = "fuzzel"
       local fileManager = "dolphin"
@@ -165,7 +167,7 @@ lib.mkIf hyprEnable {
       hl.bind(mod .. " + down",  hl.dsp.focus({ direction = "down" }))
       hl.bind(mod .. " + H",     hl.dsp.focus({ direction = "left" }))
       hl.bind(mod .. " + K",     hl.dsp.focus({ direction = "up" }))
-      hl.bind(mod .. " + ALT + J", hl.dsp.focus({ direction = "down" }))
+      hl.bind(mod .. " + CTRL + J", hl.dsp.focus({ direction = "down" }))
 
       -- 工作区 1..10；加 SHIFT 是“把当前窗口丢过去”
       for i = 1, 10 do
@@ -185,11 +187,11 @@ lib.mkIf hyprEnable {
       -- 交换窗口 / 居中放置
       hl.bind(mod .. " + SHIFT + left",  hl.dsp.window.swap({ direction = "left" }))
       hl.bind(mod .. " + SHIFT + right", hl.dsp.window.swap({ direction = "right" }))
-      hl.bind(mod .. " + ALT + C",       hl.dsp.window.center())
+      hl.bind(mod .. " + C",             hl.dsp.window.center())
 
-      -- 鼠标拖拽移动 / 缩放窗口
-      hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-      hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+      -- 鼠标拖拽移动 / 缩放窗口（用 SUPER，避开 Blender 的 ALT+鼠标）
+      hl.bind("SUPER + mouse:272", hl.dsp.window.drag(),   { mouse = true })
+      hl.bind("SUPER + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
       -- 剪贴板历史（fuzzel 选完直接进剪贴板）
       hl.bind(mod .. " + V", hl.dsp.exec_cmd("cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"))
