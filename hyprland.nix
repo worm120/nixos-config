@@ -180,9 +180,11 @@ lib.mkIf hyprEnable {
       hl.bind(mod .. " + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
       hl.bind(mod .. " + P",         hl.dsp.window.pseudo())
       -- ALT+F：真全屏。Chromium 系（Chrome/Chromium）在被**合成器**设为全屏时会
-      -- 自己收起标签页/地址栏（Chromium v79 起的行为，Linux 上没有对应 pref——
-      -- Mac 才有的 browser.show_fullscreen_toolbar 在 Linux 实测无效），所以对它
-      -- 们改用 maximized：同样铺满屏幕（只留一圈边距），标签页保留。
+      -- 自己收起标签页/地址栏（Chromium v79 起的行为；那个“鼠标撞顶滑出工具栏”的
+      -- immersive 模式只有 ChromeOS/macOS 有实现，Linux 上没有 pref/flag/扩展可改），
+      -- 所以 Chrome 不走 maximized（会留 gaps_out 10 + border 2 = 12 逻辑
+      -- = 24 物理 px 的缝），改用“浮动 + 精确铺满工作区”：浮动窗口不吃 gaps_out
+      -- （general.float_gaps 未设 = 0），能真正贴边铺满且标签栏保留。
       -- Firefox 走真全屏，标签页由 programs.firefox 下发的
       -- browser.fullscreen.autohide=false 保住（见 configuration.nix）。
       local chrome_family = { "google-chrome", "chromium" }
@@ -192,16 +194,54 @@ lib.mkIf hyprEnable {
         end
         return false
       end
+
+      -- 工作区上沿 = 状态栏（HyprPanel 的 bar-0，独占区）下沿。Monitor 结构里没有
+      -- reserved/work-area 字段，所以从同名 layer surface 的 y+h 取（本机 44）。
+      local function work_top()
+        local top = 0
+        for _, l in ipairs(hl.get_layers({ namespace = "bar-0" })) do
+          if l.y == 0 and l.y + l.h > top then top = l.y + l.h end
+        end
+        return top
+      end
+
+      -- w.at / w.size 在 Lua 里可能是 {x=,y=}、{[1],[2]} 或 "0,44" 字符串
+      local function rc(v, i)
+        if type(v) == "number" then return v end
+        if type(v) == "table" then return v[i] or v[i == "x" and 1 or 2] end
+        if type(v) == "string" then
+          local a, b = v:match("(%-?%d+)[,%sx]+(%-?%d+)")
+          return tonumber(i == "x" and a or b)
+        end
+        return nil
+      end
+
       hl.bind(mod .. " + F", function()
         local w = hl.get_active_window()
         if not w then return end
+        local mon = w.monitor
         if w.fullscreen ~= 0 then                        -- 1 = maximized，2 = 真全屏
           hl.dispatch(hl.dsp.window.fullscreen({
             mode = w.fullscreen == 2 and "fullscreen" or "maximized",
             action = "unset",
           }))
-        elseif is_chrome_family(w.class) then
-          hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+        elseif is_chrome_family(w.class) and mon then
+          local top = work_top()
+          local ax, ay = rc(w.at, "x"), rc(w.at, "y")
+          local sw, sh = rc(w.size, "x"), rc(w.size, "y")
+          local known = ax and ay and sw and sh
+          local filled = known
+            and ax <= mon.x + 1 and ay <= mon.y + top + 1
+            and sw >= mon.width - 2 and sh >= mon.height - top - 2
+          if w.floating and (filled or not known) then
+            hl.dispatch(hl.dsp.window.float({ action = "unset" }))   -- 回平铺
+          else
+            -- 必须先 float 再 resize/move：tiled/maximized 状态下 move/resize 被忽略，
+            -- 而且顺序必须是先 resize 后 move（反了会算出负坐标）。
+            hl.dispatch(hl.dsp.window.float({ action = "set" }))
+            hl.dispatch(hl.dsp.window.resize({ x = mon.width, y = mon.height - top }))
+            hl.dispatch(hl.dsp.window.move({ x = mon.x, y = mon.y + top }))
+          end
         else
           hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" }))
         end
