@@ -161,7 +161,9 @@ lib.mkIf hyprEnable {
           hl.exec_cmd("wl-clip-persist --clipboard regular")               -- 剪贴板内容跨应用保留
           hl.exec_cmd("wl-paste --type text --watch cliphist store")       -- 剪贴板历史（文本）
           hl.exec_cmd("wl-paste --type image --watch cliphist store")      -- 剪贴板历史（图片）
-          hl.exec_cmd("blueman-applet")                                   -- 蓝牙托盘图标（waybar tray；右键直接连/断设备）
+          -- 刻意不启 blueman-applet：它的托盘图标左键=弹 blueman 窗口（容易和 HyprPanel
+          -- 自带的蓝牙面板搞混），状态栏上只留 HyprPanel 那个蓝牙模块。要配对新设备时
+          -- 手动跑 blueman-manager 即可（包还在）。
       end)
 
       -- ---------- 快捷键 ----------
