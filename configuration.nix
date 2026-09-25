@@ -208,6 +208,11 @@
           Value = false;
           Status = "default";
         };
+        # 全屏时保留标签页/地址栏（F11，以及 Hyprland ALT+F 触发的合成器全屏）
+        "browser.fullscreen.autohide" = {
+          Value = false;
+          Status = "default";
+        };
       };
     };
   };
