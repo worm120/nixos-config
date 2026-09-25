@@ -176,7 +176,33 @@ lib.mkIf hyprEnable {
       -- 窗口：浮动 / 伪平铺 / 全屏 / 最大化 / 分割方向
       hl.bind(mod .. " + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
       hl.bind(mod .. " + P",         hl.dsp.window.pseudo())
-      hl.bind(mod .. " + F",         hl.dsp.window.fullscreen({ action = "toggle" }))
+      -- ALT+F：真全屏。Chromium 系（Chrome/Chromium）在被**合成器**设为全屏时会
+      -- 自己收起标签页/地址栏（Chromium v79 起的行为，Linux 上没有对应 pref——
+      -- Mac 才有的 browser.show_fullscreen_toolbar 在 Linux 实测无效），所以对它
+      -- 们改用 maximized：同样铺满屏幕（只留一圈边距），标签页保留。
+      -- Firefox 走真全屏，标签页由 programs.firefox 下发的
+      -- browser.fullscreen.autohide=false 保住（见 configuration.nix）。
+      local chrome_family = { "google-chrome", "chromium" }
+      local function is_chrome_family(cls)
+        for _, c in ipairs(chrome_family) do
+          if cls == c or cls:sub(1, #c + 1) == c .. "-" then return true end
+        end
+        return false
+      end
+      hl.bind(mod .. " + F", function()
+        local w = hl.get_active_window()
+        if not w then return end
+        if w.fullscreen ~= 0 then                        -- 1 = maximized，2 = 真全屏
+          hl.dispatch(hl.dsp.window.fullscreen({
+            mode = w.fullscreen == 2 and "fullscreen" or "maximized",
+            action = "unset",
+          }))
+        elseif is_chrome_family(w.class) then
+          hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+        else
+          hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "set" }))
+        end
+      end)
       hl.bind(mod .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
       hl.bind(mod .. " + J",         hl.dsp.layout("togglesplit"))
 
@@ -506,13 +532,6 @@ lib.mkIf hyprEnable {
         color: #98c379;
       }
 
-      #battery.warning {
-        color: #e5c07b;
-      }
-
-      #battery.critical {
-        color: #e06c75;
-      }
     '';
   };
 
@@ -555,5 +574,6 @@ lib.mkIf hyprEnable {
     slurp
     brightnessctl
     playerctl
+
   ];
 }
