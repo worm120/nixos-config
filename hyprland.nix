@@ -436,6 +436,10 @@ lib.mkIf hyprEnable {
     if [ ! -e "$cfg" ] || [ -L "$cfg" ]; then
       run mkdir -p "$(dirname "$cfg")"
       run cp -f ${pkgs.writeText "hyprpanel-seed.json" (builtins.toJSON {
+        # 必须显式写 hyprland：默认值 'gdk' 只有在会话里设了 GDK_SCALE 时才正确。
+        # 本会话没设 GDK_SCALE → HyprPanel 把 3840(物理) 当逻辑宽度算下拉菜单位置，
+        # 最右侧模块（时钟）的日历菜单会越出屏幕右边被裁掉（显示不全）。
+        scalingPriority = "hyprland";
         bar = {
           location = "top";
           clock.format = "%m-%d %H:%M";
