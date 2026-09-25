@@ -16,6 +16,7 @@ in
 {
   imports = [
     ./fcitx5.nix
+    ./hyprland.nix # Hyprland 桌面；只在 NixOS 侧开了 programs.hyprland 的主机上生效（见文件内 osConfig 判断）
   ];
 
   home = {
