@@ -161,6 +161,7 @@ lib.mkIf hyprEnable {
           hl.exec_cmd("wl-clip-persist --clipboard regular")               -- 剪贴板内容跨应用保留
           hl.exec_cmd("wl-paste --type text --watch cliphist store")       -- 剪贴板历史（文本）
           hl.exec_cmd("wl-paste --type image --watch cliphist store")      -- 剪贴板历史（图片）
+          hl.exec_cmd("blueman-applet")                                   -- 蓝牙托盘图标（waybar tray；右键直接连/断设备）
       end)
 
       -- ---------- 快捷键 ----------
@@ -414,6 +415,46 @@ lib.mkIf hyprEnable {
 
   # 状态栏：HM 模块负责配置 + 包；systemd 单元挂 hyprland-session.target，
   # 所以只在 Hyprland 会话里启动，不会在 Plasma 里冒出来
+  # waybar 蓝牙模块用的 GTK 菜单（原生方案，当前未启用：见 bluetooth 模块注释）
+  xdg.configFile."waybar/bt-menu.xml".text = ''
+    <?xml version="1.0" encoding="UTF-8"?>
+    <interface>
+      <object class="GtkMenu" id="menu">
+        <child>
+          <object class="GtkMenuItem" id="connect">
+            <property name="label">连接音箱（JBL Flip Essential）</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkMenuItem" id="disconnect">
+            <property name="label">断开音箱</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSeparatorMenuItem" id="sep1"/>
+        </child>
+        <child>
+          <object class="GtkMenuItem" id="power_on">
+            <property name="label">蓝牙 开</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkMenuItem" id="power_off">
+            <property name="label">蓝牙 关</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkSeparatorMenuItem" id="sep2"/>
+        </child>
+        <child>
+          <object class="GtkMenuItem" id="blueman">
+            <property name="label">打开 blueman（配对新设备）</property>
+          </object>
+        </child>
+      </object>
+    </interface>
+  '';
+
   programs.waybar = {
     enable = true;
     systemd = {
@@ -433,6 +474,7 @@ lib.mkIf hyprEnable {
       modules-center = [ "hyprland/window" ];
       modules-right = [
         "pulseaudio"
+        "bluetooth"
         "network"
         "cpu"
         "memory"
@@ -459,6 +501,25 @@ lib.mkIf hyprEnable {
         format = " {volume}%";
         format-muted = " 已静音";
         on-click = "pavucontrol";
+      };
+      # 蓝牙：状态显示 + 点击/右键操作（blueman 提供配对/连接的窗口；右键切换开关）
+      bluetooth = {
+        format = " 蓝牙";
+        format-on = " 蓝牙";
+        format-connected = " {device_alias}";
+        format-off = " 蓝牙关";
+        format-disabled = " 蓝牙关";
+        format-no-controller = " 无蓝牙";
+        max-length = 24;
+        tooltip-format = "{controller_alias}  {controller_address}";
+        tooltip-format-connected = "{controller_alias}  {controller_address}\n已连接：\n{device_enumerate}";
+        tooltip-format-enumerate-connected = "  {device_alias}  {device_address}";
+        # 左键弹下拉面板：bt-menu = fuzzel 顶部右侧弹出（方向键选、回车执行、Esc 取消）
+        # （waybar 原生 GTK 菜单也配过 —— waybar/bt-menu.xml + menu/menu-file/menu-actions，
+        #  但在这台机上弹出后会被合成器/r 立即收掉，所以改用 fuzzel 面板。）
+        on-click = "bt-menu";
+        # 右键仍然是一键开关适配器（不想开菜单时用）
+        on-click-right = "sh -c 'bluetoothctl show | grep -q \"Powered: yes\" && bluetoothctl power off || bluetoothctl power on'";
       };
       network = {
         format-wifi = " {essid} {signalStrength}%";
@@ -521,6 +582,7 @@ lib.mkIf hyprEnable {
       #memory,
       #network,
       #pulseaudio,
+      #bluetooth,
       #battery,
       #tray,
       #submap {
@@ -532,6 +594,32 @@ lib.mkIf hyprEnable {
         color: #98c379;
       }
 
+      #bluetooth.connected {
+        color: #98c379;
+      }
+
+      menu {
+        background: rgba(20, 22, 26, 0.95);
+        border: 1px solid #3c4048;
+        padding: 4px;
+        color: #abb2bf;
+      }
+
+      menuitem {
+        padding: 4px 10px;
+      }
+
+      menuitem:hover {
+        background: #3c4048;
+      }
+
+      #battery.warning {
+        color: #e5c07b;
+      }
+
+      #battery.critical {
+        color: #e06c75;
+      }
     '';
   };
 
@@ -575,5 +663,29 @@ lib.mkIf hyprEnable {
     brightnessctl
     playerctl
 
+    # 蓝牙下拉面板：waybar 蓝牙模块左键调用，fuzzel 从状态栏右上角弹出
+    (writeShellScriptBin "bt-menu" ''
+      set -eu
+      mac="04:CB:88:B8:E8:E5"   # JBL Flip Essential
+      pick=$(printf '%s\n' \
+        "连接音箱（JBL Flip Essential）" \
+        "断开音箱" \
+        "蓝牙 开" \
+        "蓝牙 关" \
+        "打开 blueman（配对新设备）" |
+        fuzzel --dmenu --prompt="蓝牙> " --lines=5 --width=34 \
+               --anchor=top-right --x-margin=8 --y-margin=36 \
+               --background-color=14161ae6 --text-color=abb2bfff --prompt-color=98c379ff \
+               --selection-color=3c4048ff --selection-text-color=98c379ff \
+               --border-color=3c4048ff --border-width=1 --border-radius=6) || exit 0
+      [ -n "$pick" ] || exit 0
+      case "$pick" in
+        连接*)   exec ${bluez}/bin/bluetoothctl connect "$mac" ;;
+        断开*)   exec ${bluez}/bin/bluetoothctl disconnect "$mac" ;;
+        "蓝牙 开") exec ${bluez}/bin/bluetoothctl power on ;;
+        "蓝牙 关") exec ${bluez}/bin/bluetoothctl power off ;;
+        打开*)   exec ${blueman}/bin/blueman-manager ;;
+      esac
+    '')
   ];
 }
