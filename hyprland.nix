@@ -57,12 +57,29 @@ lib.mkIf hyprEnable {
       local browser     = "google-chrome"
 
       -- ---------- 显示器 ----------
-      -- 这台机只有 HDMI-A-1：让 Hyprland 自己挑模式、位置和缩放。
-      -- 想钉死就写 hl.monitor({ output = "HDMI-A-1", mode = "2560x1440@144", position = "0x0", scale = 1 })
-      hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
+      -- HDMI-A-1 = AOC 3840x2160 27"（EDID 报 60x34cm → PPI≈162）。
+      -- 这里**不能**用 scale = "auto"：Hyprland 的 auto 是 PPI 启发式
+      -- （>200 → 2，>140 → 1.5，否则 1），本屏 162 会落到 1.5 分数缩放 →
+      -- 逻辑分辨率 3840/1.5 = 2560，界面比 Plasma 小一圈，且非整数缩放要被合成器
+      -- 重采样，字就发虚。钉死整数 2（与 KDE 的缩放一致）= 1920x1080 逻辑，锐利。
+      -- 临时改（不用 rebuild）：hyprctl keyword monitor HDMI-A-1,preferred,0x0,2
+      hl.monitor({ output = "HDMI-A-1", mode = "preferred", position = "0x0", scale = 2 })
+      -- 没写规则的输出（外接显示器）走 Hyprland 默认：preferred + auto scale
+
+      -- ---------- X11 / XWayland：与 KDE 同一套做法（应用自己按 2x 渲染）----------
+      -- 默认（force_zero_scaling=false）时 Hyprland 把 X11 画面整体拉伸 scale 倍：
+      -- X 屏幕只有 1920x1080（≈81dpi），字必然糊。KDE 的等价设置是 kwinrc 里的
+      -- [Xwayland] Scale=2（系统设置 → 显示 → 传统应用(X11) = 应用自己缩放）。
+      hl.config({ xwayland = { force_zero_scaling = true } })
+      -- 应用自己缩放之后就得知晓"缩放多少"，KDE 是分两路喂的，这里照抄：
+      --   Xft.dpi  → krdb 写进 X 资源库（本文件下面 exec-once 的 xrdb -merge）
+      --   GDK 缩放 → kde-gtk-config 起的 xsettingsd（本文件下面 exec-once 的 xsettingsd）
 
       -- ---------- 环境变量 ----------
-      hl.env("XCURSOR_SIZE", "24")
+      -- XCURSOR_SIZE 是给 X11 应用用的，force_zero_scaling 之后它们直接在
+      -- 3840x2160 上渲染，光标要按物理像素给（KDE 的 Gtk/CursorThemeSize 也是 48）；
+      -- HYPRCURSOR_SIZE 是 Hyprland 自己的逻辑尺寸（24 × scale 2 = 48 物理）。
+      hl.env("XCURSOR_SIZE", "48")
       hl.env("HYPRCURSOR_SIZE", "24")
 
       -- ---------- 外观 ----------
@@ -135,9 +152,12 @@ lib.mkIf hyprEnable {
 
       -- ---------- 自启动（有 home-manager 模块的都不在这里：waybar/hypridle 走 systemd）----------
       hl.on("hyprland.start", function()
+          hl.exec_cmd("xrdb -merge $HOME/.config/hypr/xresources")         -- X11 的 Xft.dpi=192（KDE 里是 krdb 干的）
+          hl.exec_cmd("xsettingsd -c $HOME/.config/xsettingsd/xsettingsd-hyprland.conf") -- X11 的 GTK：GDK 缩放=2（KDE 里是 kde-gtk-config 的 xsettingsd）
           hl.exec_cmd("fcitx5 -d --replace")                              -- 输入法（wayland 前端）
           hl.exec_cmd("${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent")   -- polkit 认证代理
-          hl.exec_cmd("mako")                                             -- 通知
+          hl.exec_cmd("mako")                                             -- 通知（默认静音，见下面的 mako/config）
+          hl.exec_cmd("sh -c 'sleep 1; makoctl mode -a do-not-disturb'")   -- 启动即进 DND：右上角不弹
           hl.exec_cmd("wl-clip-persist --clipboard regular")               -- 剪贴板内容跨应用保留
           hl.exec_cmd("wl-paste --type text --watch cliphist store")       -- 剪贴板历史（文本）
           hl.exec_cmd("wl-paste --type image --watch cliphist store")      -- 剪贴板历史（图片）
@@ -168,6 +188,13 @@ lib.mkIf hyprEnable {
       hl.bind(mod .. " + H",     hl.dsp.focus({ direction = "left" }))
       hl.bind(mod .. " + K",     hl.dsp.focus({ direction = "up" }))
       hl.bind(mod .. " + CTRL + J", hl.dsp.focus({ direction = "down" }))
+
+      -- 循环切窗口（ALT+Tab 下一个 / ALT+SHIFT+Tab 上一个，类似 alt-tab）
+      hl.bind(mod .. " + Tab",         hl.dsp.window.cycle_next())
+      hl.bind(mod .. " + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
+      -- ALT+N：切通知 DND（临时恢复/再静音）；ALT+SHIFT+N：清掉当前所有
+      hl.bind(mod .. " + N",         hl.dsp.exec_cmd("makoctl mode -t do-not-disturb"))
+      hl.bind(mod .. " + SHIFT + N", hl.dsp.exec_cmd("makoctl dismiss -a"))
 
       -- 工作区 1..10；加 SHIFT 是“把当前窗口丢过去”
       for i = 1, 10 do
@@ -253,6 +280,33 @@ lib.mkIf hyprEnable {
     diagnostics.globals = [ "hl" ];
   };
 
+  # X11(XWayland) 应用的 X 资源 —— KDE 那边由 krdb 写同样的内容（plasma-workspace
+  # 的 krdb.cpp：把字体 DPI 落到 X 资源库的 Xft.dpi）。force_zero_scaling=true 后
+  # X11 应用直接在 3840x2160 上渲染，必须告诉它们 DPI=192，否则按 EDID 的 163dpi
+  # 算出来的又是分数缩放，白改。
+  xdg.configFile."hypr/xresources".text = ''
+    Xft.dpi: 192
+    Xft.antialias: 1
+    Xft.hinting: 1
+    Xft.hintstyle: hintslight
+    Xft.rgba: none
+    Xft.lcdfilter: lcddefault
+  '';
+
+  # X11 的 GTK 应用靠 XSETTINGS 才知道缩放因子/字体 DPI —— KDE 里跑的是
+  # kde-gtk-config 的 xsettingsd（配置在 ~/.config/xsettingsd/xsettingsd.conf，
+  # 键值就是下面这份）。Hyprland 会话里没有它，所以自己起一个。
+  # 注意用单独的文件路径：**不要**占 ~/.config/xsettingsd/xsettingsd.conf，
+  # 那是 Plasma 会话里 KDE 自己写的，抢过来会让 KDE 改缩放时写不进去。
+  xdg.configFile."xsettingsd/xsettingsd-hyprland.conf".text = ''
+    Gdk/WindowScalingFactor 2
+    Gdk/UnscaledDPI 98304
+    Xft/DPI 196608
+    Gtk/CursorThemeName "breeze_cursors"
+    Gtk/CursorThemeSize 48
+    Gtk/FontName "0xProto Nerd Font,  10"
+  '';
+
   # 锁屏：hyprlock 找不到配置会直接报错退出，所以必须给一份
   xdg.configFile."hypr/hyprlock.conf".text = ''
     # 参考 hyprlock 自带示例；字体用已装的 0xProto
@@ -315,6 +369,21 @@ lib.mkIf hyprEnable {
         halign = right
         valign = top
     }
+  '';
+
+  # 通知：mako（由 hyprland.lua 里的 exec_cmd 启动）。需求是"右上角别弹提示"：
+  # mako 的 invisible 只能写在 criteria 段里，所以全局保留显示能力，用
+  # do-not-disturb 模式把通知全部隐身，hyprland.lua 启动 mako 后立刻
+  # makoctl mode -a do-not-disturb。ALT+N 切 DND（临时恢复/再静音），
+  # ALT+SHIFT+N 清掉当前所有通知。
+  xdg.configFile."mako/config".text = ''
+    anchor=top-right
+    layer=top
+    max-visible=5
+    default-timeout=8000
+
+    [mode=do-not-disturb]
+    invisible=1
   '';
 
   # 状态栏：HM 模块负责配置 + 包；systemd 单元挂 hyprland-session.target，
@@ -475,6 +544,7 @@ lib.mkIf hyprEnable {
 
   home.packages = with pkgs; [
     fuzzel
+    xsettingsd
     hyprlock
     hyprpolkitagent
     mako
