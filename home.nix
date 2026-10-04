@@ -185,9 +185,21 @@ in
         [[ -f ~/config/zsh/local.zsh ]] && source ~/config/zsh/local.zsh
 
         # hermes 启动时剥离所有代理环境变量（直连），不走上面的全局 http(s)_proxy
+        # 例外：update / pm 要下 npm、ripgrep 等二进制，直连时 registry.npmjs.org 被
+        # DNS 污染（证书域名不匹配 -> SSL CERTIFICATE_VERIFY_FAILED），故这两个子命令走 mihomo。
         hermes() {
-          env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
-              ${config.home.homeDirectory}/.hermes/hermes-agent/venv/bin/hermes "$@"
+          case "$1" in
+            update|pm|install)
+              env http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 \
+                  HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 \
+                  no_proxy=127.0.0.1,localhost \
+                  ${config.home.homeDirectory}/.hermes/hermes-agent/venv/bin/hermes "$@"
+              ;;
+            *)
+              env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
+                  ${config.home.homeDirectory}/.hermes/hermes-agent/venv/bin/hermes "$@"
+              ;;
+          esac
         }
       '';
     };
