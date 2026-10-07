@@ -2,6 +2,7 @@
 {
   config,
   lib,
+  osConfig,
   pkgs,
   ...
 }:
@@ -121,6 +122,30 @@ in
         ${pkgs.fontconfig}/bin/fc-cache -f "$HOME/.local/share/fonts/0xProto"
       '';
     };
+  };
+
+  # Steam 登录后自启动。NixOS 的 programs.steam 没有 autoStart 选项（实测本 flake 锁定的 nixpkgs 里那份
+  # steam.nix 只有 enable/package/extraPackages/fontPackages/remotePlay/dedicatedServer/
+  # gamescopeSession/protontricks），所以走桌面自启动：由 home-manager 生成
+  # ~/.config/autostart/steam.desktop：Plasma 6 的 plasma-workspace.target 会拉 systemd 的
+  # xdg-desktop-autostart.target，由 systemd-xdg-autostart-generator 把它变成 app-steam@autostart.service。
+  # （Hyprland 会话不实现 XDG autostart，那边要在 hyprland.lua 里 exec-once 加。）
+  # Exec 先 sleep 15s 再 steam -silent：mihomo 也是登录时启动，等它起来再让 Steam 去连
+  # 登录/商店，否则会直连失败弹网络错误；-silent 只驻留托盘，不弹主窗口。
+  # 用 osConfig 判断，没装 steam 的机器（nixos_nuc / nixos_mbp）不会生成这个文件。
+  xdg.configFile = lib.mkIf osConfig.programs.steam.enable {
+    "autostart/steam.desktop".text = ''
+      [Desktop Entry]
+      Type=Application
+      Name=Steam
+      Comment=Start Steam -silent 15s after login
+      Exec=sh -c "sleep 15; exec steam -silent"
+      Icon=steam
+      Terminal=false
+      Categories=Network;FileTransfer;Game;
+      StartupNotify=false
+      X-GNOME-Autostart-enabled=true
+    '';
   };
 
   fonts.fontconfig.enable = true;
