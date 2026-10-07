@@ -13,6 +13,20 @@ let
   claudeCodeVersion = "latest";
   openCodeVersion = "latest";
   codexPackageJson = "${npmPrefix}/lib/node_modules/@openai/codex/package.json";
+  # Steam 自启动用的启动器：等 mihomo 的 7890 端口能连上再 exec steam。
+  # 登录后 mihomo 通常 1 秒内就绪，所以实际上几乎不延迟；最多等 20s 兜底，
+  # 超时（比如 mihomo 没起来）也照常启动 Steam，不卡住自启动。
+  steamAutostart = pkgs.writeShellScript "steam-autostart" ''
+    i=0
+    while [ "$i" -lt 40 ]; do
+      if (exec 3<>"/dev/tcp/127.0.0.1/7890") 2>/dev/null; then
+        break
+      fi
+      i=$((i + 1))
+      ${pkgs.coreutils}/bin/sleep 0.5
+    done
+    exec steam -silent
+  '';
 in
 {
   imports = [
@@ -130,16 +144,16 @@ in
   # ~/.config/autostart/steam.desktop：Plasma 6 的 plasma-workspace.target 会拉 systemd 的
   # xdg-desktop-autostart.target，由 systemd-xdg-autostart-generator 把它变成 app-steam@autostart.service。
   # （Hyprland 会话不实现 XDG autostart，那边要在 hyprland.lua 里 exec-once 加。）
-  # Exec 先 sleep 15s 再 steam -silent：mihomo 也是登录时启动，等它起来再让 Steam 去连
-  # 登录/商店，否则会直连失败弹网络错误；-silent 只驻留托盘，不弹主窗口。
+  # Exec 指向 steamAutostart（见上面 let）：等 mihomo 端口就绪再 steam -silent，
+  # 避免抢在代理前面直连失败弹网络错误；-silent 只驻留托盘，不弹主窗口。
   # 用 osConfig 判断，没装 steam 的机器（nixos_nuc / nixos_mbp）不会生成这个文件。
   xdg.configFile = lib.mkIf osConfig.programs.steam.enable {
     "autostart/steam.desktop".text = ''
       [Desktop Entry]
       Type=Application
       Name=Steam
-      Comment=Start Steam -silent 15s after login
-      Exec=sh -c "sleep 15; exec steam -silent"
+      Comment=Start Steam -silent after login (wait until mihomo port 7890 is up)
+      Exec=${steamAutostart}
       Icon=steam
       Terminal=false
       Categories=Network;FileTransfer;Game;
