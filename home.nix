@@ -45,6 +45,7 @@ in
       pkgs.godot
       pkgs.wechat
       pkgs.wezterm
+      pkgs.telegram-desktop # Telegram 官方桌面客户端
       pkgs.home-manager
       pkgs.zsh-powerlevel10k
       pkgs.rustup
