@@ -53,6 +53,7 @@ in
       pkgs.nixd # Nix LSP（nixd 2.7.0）
       pkgs.nixfmt # nix 格式化（LazyVim nix extra -> conform.nvim；26.05 起 nixfmt-rfc-style 已合并入 nixfmt）
       pkgs.statix # nix lint（LazyVim nix extra -> nvim-lint）
+      pkgs.uv # Python 依赖/环境管理：解释器与 venv 都归 uv，nix 只提供这个二进制本身
     ];
 
     sessionVariables = {
@@ -167,6 +168,16 @@ in
 
   programs = {
     home-manager.enable = true;
+
+    # direnv：按目录自动切换环境。项目里放 .envrc 后，cd 进去自动激活 .venv、
+    # 出来自动还原，各项目互不干扰（即「自动指定几个环境」的机制）。
+    # 日志默认开着（"direnv: export +VIRTUAL_ENV ..." 就是生效凭据）；嫌吵加 silent = true。
+    direnv = {
+      enable = true;
+      enableZshIntegration = true;
+      # nix-direnv：.envrc 里 `use flake` / `use nix` 的持久化缓存实现
+      nix-direnv.enable = true;
+    };
 
     plasma = {
       enable = true;

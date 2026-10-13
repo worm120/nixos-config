@@ -131,8 +131,7 @@
       net-tools
       pkgs-unstable.neovim
       nodejs_24
-      python3
-      python3Packages.pip
+      python3 # 系统级脚本用；项目依赖走 uv（见 home.nix），不要再给它 pip install
       ripgrep
       unzip
       tmux
