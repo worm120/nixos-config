@@ -42,6 +42,13 @@
       timeout = 10;
     };
     kernelPackages = pkgs.linuxPackages_latest;
+    # BBR：跨境/长肥管道（如香港 VPS 代理）下比 cubic 更能跑满带宽；
+    # bbr 在多数内核里编成模块，先 boot.kernelModules 加载再设 sysctl，否则 sysctl 落不下去。
+    kernelModules = [ "tcp_bbr" ];
+    kernel.sysctl = {
+      "net.core.default_qdisc" = "fq";
+      "net.ipv4.tcp_congestion_control" = "bbr";
+    };
   };
 
   networking = {
