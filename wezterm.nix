@@ -38,6 +38,27 @@
       -- 与 Konsole 方案一致：14pt。wezterm 的 font_size 是 pt，2x 屏下按
       -- 192dpi 算 = 37px em，与 Konsole 14pt@192dpi 完全一样大。
       font_size = 14.0,
+
+      -- Alt+1..9 切到第 1..9 个标签，Alt+0 切到第 10 个；Ctrl+数字 同样有效。
+      -- ActivateTab 序号从 0 开始；标签不足时该键无动作，不会报错。
+      keys = (function()
+        local keys = {}
+        for _, mods in ipairs { 'ALT', 'CTRL' } do
+          for i = 1, 9 do
+            keys[#keys + 1] = {
+              key = tostring(i),
+              mods = mods,
+              action = wezterm.action.ActivateTab(i - 1),
+            }
+          end
+          keys[#keys + 1] = {
+            key = '0',
+            mods = mods,
+            action = wezterm.action.ActivateTab(9),
+          }
+        end
+        return keys
+      end)(),
     }
   '';
 }
