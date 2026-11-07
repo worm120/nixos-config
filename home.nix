@@ -245,11 +245,11 @@ in
               env http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 \
                   HTTP_PROXY=http://127.0.0.1:7890 HTTPS_PROXY=http://127.0.0.1:7890 \
                   no_proxy=127.0.0.1,localhost \
-                  ${config.home.homeDirectory}/.hermes/hermes-agent/venv/bin/hermes "$@"
+                  ${config.home.homeDirectory}/.local/bin/hermes "$@"
               ;;
             *)
               env -u HTTP_PROXY -u HTTPS_PROXY -u http_proxy -u https_proxy \
-                  ${config.home.homeDirectory}/.hermes/hermes-agent/venv/bin/hermes "$@"
+                  ${config.home.homeDirectory}/.local/bin/hermes "$@"
               ;;
           esac
         }
