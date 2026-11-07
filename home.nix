@@ -65,6 +65,7 @@ in
       XMODIFIERS = "@im=fcitx";
       https_proxy = "http://127.0.0.1:7890";
       http_proxy = "http://127.0.0.1:7890";
+      SSL_CERT_FILE = "/etc/ssl/certs/ca-certificates.crt";
     };
 
     sessionPath = [
