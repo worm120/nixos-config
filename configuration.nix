@@ -170,6 +170,27 @@
         support32Bit = true;
       };
       pulse.enable = true;
+
+      # 蓝牙 A2DP sink 节点始终保持运行。否则：没有音频时节点挂起/暂停 ->
+      # A2DP transport 释放 -> ACL 链路空闲进入 Sniff(62.5ms) -> 音箱在 Sniff
+      # 下不应答 -> 监督超时 Disconnect 0x08 -> 因 Trusted 自动重连，每 32 秒一轮。
+      #   session.suspend-timeout-seconds=0 : WirePlumber suspend-node.lua 不再挂起节点
+      #   node.always-process=true          : 节点建好即 running，即使从未播放过也不释放
+      wireplumber.extraConfig."51-bluez-nosuspend" = {
+        "monitor.bluez.rules" = [
+          {
+            matches = [
+              { "node.name" = "~bluez_output.*"; }
+            ];
+            actions = {
+              update-props = {
+                "session.suspend-timeout-seconds" = 0;
+                "node.always-process" = true;
+              };
+            };
+          }
+        ];
+      };
     };
   };
 
