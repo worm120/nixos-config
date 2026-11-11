@@ -5,6 +5,53 @@
 {
   networking.hostName = "nixos_zn";
 
+  # ===== 开机自动挂载另外两块 btrfs 盘（替代手动 sudo ~/mount.sh）=====
+  # 只把 subvol @home 挂到隐藏路径，再 bind ~/zn 出来 —— 等价于 mount.sh 的
+  # `mount -o subvol=@home` + `mount --bind …/zn`：btrfs 的 subvol= 只认子卷，
+  # 不能直接指到 @home/zn 这种普通目录（会 EINVAL）。
+  # nofail + 设备超时：盘没插/没识别时启动照样完成，不会卡在 emergency shell。
+  fileSystems."/mnt/zn_arch" = {
+    device = "/dev/disk/by-label/znArch"; # nvme0n1p3, 449G, Arch 的盘
+    fsType = "btrfs";
+    options = [
+      "subvol=@home"
+      "nofail"
+      "x-systemd.device-timeout=10s"
+    ];
+  };
+
+  fileSystems."/home/zn/disk2" = {
+    device = "/mnt/zn_arch/zn";
+    fsType = "none";
+    options = [
+      "bind"
+      "nofail"
+      "x-systemd.device-timeout=10s"
+    ];
+    depends = [ "/mnt/zn_arch" ];
+  };
+
+  fileSystems."/mnt/endeavouros" = {
+    device = "/dev/disk/by-label/endeavouros"; # nvme2n1p2, 863G, EndeavourOS 的盘
+    fsType = "btrfs";
+    options = [
+      "subvol=@home"
+      "nofail"
+      "x-systemd.device-timeout=10s"
+    ];
+  };
+
+  fileSystems."/home/zn/disk3" = {
+    device = "/mnt/endeavouros/zn";
+    fsType = "none";
+    options = [
+      "bind"
+      "nofail"
+      "x-systemd.device-timeout=10s"
+    ];
+    depends = [ "/mnt/endeavouros" ];
+  };
+
   programs.steam = {
     enable = true;
     package = pkgs-unstable.steam;
