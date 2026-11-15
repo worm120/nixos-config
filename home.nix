@@ -55,6 +55,7 @@ in
       pkgs.statix # nix lint（LazyVim nix extra -> nvim-lint）
       pkgs.glsl_analyzer # GLSL LSP（.glsl/.vert/.frag/.comp…，nvim 侧 opts.servers.glsl_analyzer）
       (pkgs.callPackage ./pkgs/glsld.nix { }) # GLSL 语义高亮（semanticTokens/references，nvim 侧 opts.servers.glsld）
+      (pkgs.callPackage ./pkgs/shader-language-server.nix { }) # GLSL 诊断（glslang 校验，nvim 侧 opts.servers.shader_language_server）
       pkgs.uv # Python 依赖/环境管理：解释器与 venv 都归 uv，nix 只提供这个二进制本身
     ];
 
