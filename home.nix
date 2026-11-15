@@ -53,6 +53,8 @@ in
       pkgs.nixd # Nix LSP（nixd 2.7.0）
       pkgs.nixfmt # nix 格式化（LazyVim nix extra -> conform.nvim；26.05 起 nixfmt-rfc-style 已合并入 nixfmt）
       pkgs.statix # nix lint（LazyVim nix extra -> nvim-lint）
+      pkgs.glsl_analyzer # GLSL LSP（.glsl/.vert/.frag/.comp…，nvim 侧 opts.servers.glsl_analyzer）
+      (pkgs.callPackage ./pkgs/glsld.nix { }) # GLSL 语义高亮（semanticTokens/references，nvim 侧 opts.servers.glsld）
       pkgs.uv # Python 依赖/环境管理：解释器与 venv 都归 uv，nix 只提供这个二进制本身
     ];
 
