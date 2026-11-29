@@ -173,6 +173,16 @@ in
   programs = {
     home-manager.enable = true;
 
+    # kitty 终端：启用 home-manager 模块（自动安装 kitty 并生成
+    # ~/.config/kitty/kitty.conf）。字体与 Konsole/wezterm 保持一致。
+    kitty = {
+      enable = true;
+      font = {
+        name = "0xProto Nerd Font";
+        size = 14;
+      };
+    };
+
     # direnv：按目录自动切换环境。项目里放 .envrc 后，cd 进去自动激活 .venv、
     # 出来自动还原，各项目互不干扰（即「自动指定几个环境」的机制）。
     # 日志默认开着（"direnv: export +VIRTUAL_ENV ..." 就是生效凭据）；嫌吵加 silent = true。
