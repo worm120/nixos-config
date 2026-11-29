@@ -57,7 +57,29 @@ in
       (pkgs.callPackage ./pkgs/glsld.nix { }) # GLSL 语义高亮（semanticTokens/references，nvim 侧 opts.servers.glsld）
       (pkgs.callPackage ./pkgs/shader-language-server.nix { }) # GLSL 诊断（glslang 校验，nvim 侧 opts.servers.shader_language_server）
       pkgs.uv # Python 依赖/环境管理：解释器与 venv 都归 uv，nix 只提供这个二进制本身
-    ];
+      pkgs.emacs-pgtk # Emacs 30（纯 GTK：Wayland 原生，无 XWayland 缩放模糊/输入法问题）
+      # tree-sitter 语法包给 Emacs 内置 treesit 用；顶层 pkgs.treesit-grammars 在 26.05 不存在
+      (let ep = pkgs.emacsPackagesFor pkgs.emacs-pgtk; in ep.treesit-grammars.with-all-grammars)
+    ]
+    # Emacs elisp 包必须用 emacsPackagesFor 绑定 pgtk 变体，否则 native-comp(eln) 的 ABI/缓存路径对不上
+    ++ (with pkgs.emacsPackagesFor pkgs.emacs-pgtk; [
+      magit # git 前端
+      vertico
+      orderless
+      consult
+      marginalia # minibuffer 四件套
+      corfu
+      cape # 缓冲区内补全
+      which-key
+      diff-hl
+      apheleia # 按键提示 / 行内 git 改动 / 保存时格式化
+      nix-ts-mode
+      cmake-mode
+      glsl-mode # 实际会写的语言
+      eat # 纯 elisp 终端
+      doom-modeline
+      nerd-icons
+    ]);
 
     sessionVariables = {
       NPM_CONFIG_PREFIX = npmPrefix;
