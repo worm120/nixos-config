@@ -67,6 +67,14 @@
     };
   };
 
+  # Tailscale：三台机器（nuc / zn / mbp）共用这份配置，统一接入同一个 tailnet。
+  # 认证不进 nix：首次起服务后在本机跑 `sudo tailscale up` 走浏览器登录（或用 authKeyFile）。
+  services.tailscale = {
+    enable = true;
+    useRoutingFeatures = "client"; # 客户端用；反向路径过滤放宽为 loose，exit node / 子网路由能过
+    openFirewall = true; # 放行 UDP 41641，允许对端直连而不是全走 DERP 中继
+  };
+
   time.timeZone = "Asia/Shanghai";
 
   i18n = {
