@@ -113,8 +113,9 @@
             pkgs.fcitx5-rime
             pkgs.fcitx5-material-color
           ];
-        # KDE Plasma 6 Wayland：走 im-module 前端（fcitx5 自身的 wayland 前端）。
-        # fcitx5 由 home-manager 的 fcitx5.nix 内的 activation（systemd user service）拉起。
+        # KDE Plasma 6 Wayland：由 KWin 通过 kwinrc [Wayland] InputMethod 拉起
+        # fcitx5-wayland-launcher（见 fcitx5.nix 的 setKwinrcInputMethod）。
+        # waylandFrontend 保留给 Hyprland 会话（那里用 fcitx5 自带的 wayland 前端）。
         waylandFrontend = true;
       };
     };

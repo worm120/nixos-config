@@ -1,5 +1,7 @@
 # fcitx5 用户侧配置（三台主机一致）。
-# fcitx5 由 NixOS 的 fcitx5 systemd user service 自动拉起，不使用 KWin 的 InputMethod 机制。
+# Plasma 6 Wayland：Wayland 原生应用只通过 KWin 的 text-input-v3 拿输入法，而 KWin 只认
+# 由它自己拉起的输入法（kwinrc [Wayland] InputMethod），所以把 fcitx5-wayland-launcher
+# 写进 kwinrc（见 setKwinrcInputMethod）。Hyprland 会话仍走 fcitx5 自带的 wayland 前端。
 { lib, pkgs, ... }:
 
 {
@@ -101,7 +103,7 @@
         fi
       '';
 
-      # 清理之前残留的 kwinrc 错误配置
+      # 清理之前残留的 kwinrc 错误配置（旧的 [InputMethod] 组 / [$e] 键写法）
       cleanupKwinrcInputMethod = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
         sed -i '/^\[InputMethod\]/,/^\[/ {
           /^\[InputMethod\]/d
@@ -109,6 +111,17 @@
         }' "$HOME/.config/kwinrc" 2>/dev/null || true
         sed -i '/^\[$e\]=/d' "$HOME/.config/kwinrc" 2>/dev/null || true
         sed -i '/^\\x5b$e\\x5d=/d' "$HOME/.config/kwinrc" 2>/dev/null || true
+      '';
+
+      # KWin 只在启动时读这个键，所以改完必须重新登录一次才生效。
+      # 值指向 /run/current-system/sw 的稳定路径（而不是 nix store 的真实路径），
+      # 这样系统代际更新 / GC 之后 kwinrc 不会失效。
+      setKwinrcInputMethod = lib.hm.dag.entryAfter [ "cleanupKwinrcInputMethod" ] ''
+        if [ -f "$HOME/.config/kwinrc" ]; then
+          ${pkgs.kdePackages.kconfig}/bin/kwriteconfig6 \
+            --file "$HOME/.config/kwinrc" --group Wayland --key InputMethod \
+            /run/current-system/sw/share/applications/fcitx5-wayland-launcher.desktop || true
+        fi
       '';
     };
   };
