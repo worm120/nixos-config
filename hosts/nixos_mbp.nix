@@ -24,5 +24,8 @@
   # ffmpeg = TTS 语音消息转码（ripgrep 已移入共用 configuration.nix）
   environment.systemPackages = with pkgs; [
     ffmpeg
+    # kitty 的 terminfo：从 kitty 里 ssh 进来时 TERM=xterm-kitty，远端缺定义会在登录时报
+    # "can't find terminal definition for xterm-kitty"（sshd 的 set-environment 打印）
+    kitty.terminfo
   ];
 }
