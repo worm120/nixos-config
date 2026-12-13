@@ -14,11 +14,12 @@
 
   networking.hostName = "nixos_mbp";
 
-  # T1 触控栏（2017 MacBookPro14,3）—— 默认不启用。
-  # 硬件前提未满足：T1 固件（ESP 的 EFI/APPLE/EMBEDDEDOS/）已被整盘安装抹掉，
-  # `lsusb -d 05ac:` 现在是 1281（Recovery Mode）而不是 8600，此时驱动无设备可绑，
-  # 触控栏 / 摄像头 / Touch ID / 环境光都不会工作。固件只能由 macOS 重写。
-  # 驱动已打包并编译验证：../pkgs/apple-ib-drv.nix（启用步骤见该文件顶部注释）。
+  # T1 触控栏（2017 MacBookPro14,3）：固件已恢复（2026-12-13），USB 05ac:8600，
+  # 摄像头随 uvcvideo 一起回来，触摸条由 ../apple-touchbar.nix 启用（已实测亮起可用）。
+  # 历史包袱：../pkgs/apple-ib-drv.nix 是更干净的走法（derivation + udev 规则，
+  # 内核升级自动重编），但它要 kernel.dev 那棵构建树，本机 cache.nixos.org 直连
+  # 只有 ~40 KB/s 拉不下来；哪天能拉到就把这里换成 extraModulePackages、删掉
+  # apple-touchbar/ 的预编译 .ko。两个机制别同时启用。
 
   # Hermes Agent 的安装器在 NixOS 上无法自己装 ffmpeg（没有 apt / cargo 路径）：
   # ffmpeg = TTS 语音消息转码（ripgrep 已移入共用 configuration.nix）
