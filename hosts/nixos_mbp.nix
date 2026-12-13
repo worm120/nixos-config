@@ -36,8 +36,13 @@
   # 和 nixos_zn 同样的 overlay：把 rocm-smi 的 lib 注入 btop 的 LD_LIBRARY_PATH。
   # 本机 GPU：AMD Radeon Pro 555（1002:67ef / gfx803，驱动内置屏幕）+ Intel HD 630。
   # 注意 gfx803 太老：RSMI 取不到温度和功耗（btop 日志两条 WARNING），利用率和显存正常。
-  # Intel 那块 btop 不显示是另一个原因——i915 PMU 要 perf_event 权限，
-  # kernel.perf_event_paranoid=2 下非 root 会 "Intel GPU: Failed to initialize PMU"。
+  # Intel 那块默认不显示：i915 PMU 要 perf_event 权限，perf_event_paranoid=2 下
+  # 非 root 会 "Intel GPU: Failed to initialize PMU"。把全局值降到 0（允许 CPU 级
+  # perf 采样，仍不给 raw tracepoint），btop 就能读到 Intel。
+  # 更保守的走法（只给 btop 加 cap_perfmon）试过：security.wrappers 要 musl 版
+  # stdenv（约 250 MB），本机不在任何 binary cache 里，实测 40 KB/s 拉不动，放弃。
+  boot.kernel.sysctl."kernel.perf_event_paranoid" = 0;
+
   nixpkgs.overlays = [
     (final: prev: {
       btop = prev.symlinkJoin {
