@@ -1,13 +1,28 @@
 # T1 (iBridge) Touch Bar 驱动：apple-ibridge + apple-ib-tb
 
-MacBookPro14,3 / iBridge `05ac:8600`。这家机器不是 T2：`tiny-dfr`、`appletbdrm`、
+MacBookPro14,3 / iBridge `05ac:8600`。这台机器不是 T2：`tiny-dfr`、`appletbdrm`、
 `hid-appletb-kbd`、`hid-appletb-bl` 全都只匹配 `05ac:8302`，对这台机器永远不会生效。
 iBridge 自己跑界面（Esc / 亮度 / 键盘背光 / 媒体键），Linux 侧只需要 USB HID 通道 + 参数。
 
+## 目录结构
+
+```
+/etc/nixos/apple-touchbar/
+├── README.md                ← 本文件
+├── src/                     ← 打补丁后的驱动源码（上游整棵，含不编的 als / applespi）
+├── build.sh                 ← 内核升级后重编 .ko
+├── apple-ibridge.ko         ← 预编译，随配置一起管理（git 里约 1.3 MB）
+├── apple-ib-tb.ko
+├── 0001-kernel-7.x.patch    ← 相对上游 ddfbc77 的完整 diff（src/ 里已应用）
+└──（上层）/etc/nixos/apple-touchbar.nix   ← environment.etc + apple-touchbar.service
+```
+
+`build/`（中间文件）不入库。除这两个 `.ko` 与内核版本绑定外，其它都可复现。
+
 ## 来源
 
-- 上游：`github.com/roadrunner2/macbook12-spi-driver`
-- commit：`ddfbc77`（2019-08-26，最后一版）
+- 上游：`github.com/roadrunner2/macbook12-spi-driver`，commit `ddfbc77`（2019-08-26，最后一版）
+- `src/` = 上游这棵树 + `0001-kernel-7.x.patch`（补丁已应用，可直接编）
 - 只编 `apple-ibridge` + `apple-ib-tb`：
   - `applespi` 会遮蔽内核 in-tree 版（键盘/触控板正在用），**不编**
   - `apple-ib-als`（环境光）撞上新 IIO API 编不过，且与触摸条无关，**不编**
@@ -20,10 +35,10 @@ iBridge 自己跑界面（Esc / 亮度 / 键盘背光 / 媒体键），Linux 侧
 （NixOS 的 `/etc/systemd/system` 只读，加不了 drop-in）。手工把 NAR 拉下来之后，
 `nix copy --from file://…` 又过不了 reference/签名校验，路径进不了 store DB。
 
-所以这两个 `.ko` 是**在 `~/kdev`（同一内核 7.2.6 的构建树）里编出来的**，vermagic 与
-`uname -r` 一致。代价：**内核升级后必须重新编**（见下）。
+所以这两个 `.ko` 是**在同一内核 7.2.6 的构建树里编出来的**，vermagic 与 `uname -r` 一致。
+代价：**内核升级后必须重编**（见下）。
 
-## 三个必需的补丁（kernel 6.x/7.x）
+## 三个必需的补丁（kernel 6.x / 7.x）
 
 见 `0001-kernel-7.x.patch`：
 
@@ -34,20 +49,20 @@ iBridge 自己跑界面（Esc / 亮度 / 键盘背光 / 媒体键），Linux 侧
 ## 重新编译（内核升级后）
 
 ```bash
-# 1) 拿与当前内核匹配的构建树（慢，见上；最快是 curl 走代理）
+# 1) 拿与当前内核匹配的构建树（慢；用 curl 走代理手工拉 NAR 最快，见上节）
 nix build --impure --no-link --print-out-paths --expr \
   'let f = builtins.getFlake "/etc/nixos"; in f.nixosConfigurations.nixos_mbp.config.boot.kernelPackages.kernel.dev'
 
-# 2) 打补丁后编译（make/gcc 用系统的即可）
-cd ~/macbook12-spi-driver
-git checkout -- . && git apply /etc/nixos/apple-touchbar/0001-kernel-7.x.patch
-make -C <kernel-tree>/lib/modules/$(uname -r)/build \
-     M=$PWD obj-m="apple-ibridge.o apple-ib-tb.o" modules
-modinfo ./apple-ib-tb.ko | grep vermagic     # 必须等于 uname -r
+# 2) 编译并自检 vermagic（产物直接覆盖本目录的两个 .ko）
+cd /etc/nixos/apple-touchbar
+sudo ./build.sh /nix/store/<...>-linux-7.2.6-dev/lib/modules/$(uname -r)/build
 
-# 3) 覆盖这里的 .ko，然后
+# 3) 生效
 sudo nixos-rebuild switch --flake /etc/nixos#nixos_mbp
 ```
+
+`build.sh` 只编 bridge + tb，中间文件丢进 `build/`（不入库），最后用 `modinfo` 校验
+vermagic 必须等于 `uname -r`。
 
 ## 加载顺序（错一步就静默失败）
 
@@ -59,7 +74,8 @@ insmod apple-ib-tb.ko fnmode=1 idle_timeout=-1 dim_timeout=-1   ← 必须最后
 
 头号坑：`.0002` 默认被 `hid-sensor-hub` 抢走。抢走了**不报任何错**，屏幕只是黑的。
 先 insmod tb 再绑接口、或者绑完接口不重载 tb，`appletb_probe()` 根本不跑，同样静默黑屏。
-由 `apple-touchbar.service` 按这个顺序做（`multi-user.target` 之后，避免阻塞 `sysinit.target`）。
+这套顺序由 `apple-touchbar.service` 做（`multi-user.target` 之后，避免阻塞 `sysinit.target`；
+脚本幂等，先查接口归属再决定要不要重载）。
 
 ## 验收
 
