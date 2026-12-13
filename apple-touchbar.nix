@@ -77,4 +77,65 @@ in
       insmod "$BT/apple-ib-tb.ko" fnmode=1 idle_timeout=-1 dim_timeout=-1 || exit 1
     '';
   };
+
+  # 触摸条显示跟随内屏熄屏（DPMS）。
+  #
+  # 驱动自己的 idle_timeout 只按「触摸条空闲」计时，完全不知道内屏是被 DPMS 关掉的，
+  # 所以合盖/自动熄屏时触摸条会一直亮着。idle_timeout 的语义（apple-ib-tb.c）是：
+  #   -1  mode 开 + 显示常亮      0  mode 开 + 显示关
+  #   >0  mode 开 + 空闲 N 秒后关 -2  mode 和显示一起关
+  # 于是这里只做一件事：内屏 dpms 变 Off（或没有点亮的 eDP）就写 0，回 On 就写回 -1。
+  # 前提是 idle_timeout=-1 由上面 insmod 参数设定（开机默认常亮），本服务只在其上覆盖。
+  #
+  # 为什么轮询而不是事件：DPMS 属性变化不保证有 udev uevent，各合成器也没有统一的“熄屏”
+  # 信号；1 Hz 读一个 sysfs 文件的开销可以忽略，换桌面环境也不用改。
+  # 触摸条在 disp off 状态下被触碰时，驱动会发 dummy 事件唤醒屏幕（见 appletb_handle_tb_report），
+  # 屏幕回来 → 本服务把 idle_timeout 写回 -1 → 触摸条随之点亮。
+  systemd.services.apple-touchbar-dpms = {
+    description = "Blank the T1 Touch Bar display together with the internal panel DPMS";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "apple-touchbar.service" ];
+    requires = [ "apple-touchbar.service" ];
+    # 模块没绑上时也不写（找不到 idle_timeout 就跳过），且只在真机器上跑
+    unitConfig.ConditionPathExists = "/sys/firmware/acpi/tables/DSDT";
+    path = with pkgs; [ coreutils ];
+    serviceConfig = {
+      Type = "simple";
+      Restart = "always";
+      RestartSec = 3;
+      Nice = 10;
+    };
+    script = ''
+      set -u
+      state=""
+      while :; do
+        dpms=""
+        for d in /sys/class/drm/card*-eDP-*/; do
+          [ -e "$d/status" ] || continue
+          [ "$(cat "$d/status" 2>/dev/null)" = "connected" ] || continue
+          dpms=$(cat "$d/dpms" 2>/dev/null)
+          break
+        done
+
+        case "''${dpms:-Off}" in
+          Off|off) want=0 ;;   # 内屏灭了 / 没有可用的内屏 → 触摸条显示关掉
+          *)       want=-1 ;;  # 内屏亮着 → 恢复常亮（驱动默认值）
+        esac
+
+        if [ "$want" != "$state" ]; then
+          for f in /sys/bus/hid/devices/0003:05AC:8600.*/idle_timeout; do
+            [ -e "$f" ] || continue
+            if printf '%s' "$want" > "$f" 2>/dev/null; then
+              echo "touch bar display -> $([ "$want" = 0 ] && echo off || echo on) (panel dpms=''${dpms:-none})"
+            else
+              echo "write $f failed (driver not bound yet?)"
+            fi
+          done
+          state=$want
+        fi
+
+        sleep 1
+      done
+    '';
+  };
 }

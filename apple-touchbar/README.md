@@ -96,3 +96,39 @@ for d in /sys/bus/hid/devices/0003:05AC:8600.*; do
 printf '%s' 1 | sudo tee /sys/bus/hid/devices/0003:05AC:8600.0001/fnmode
 # 0=Esc+F1..F12  1=媒体键  2=F 键  3=只有媒体键
 ```
+
+## 触摸条跟随熄屏（DPMS）
+
+驱动自带的 `idle_timeout` 只按**触摸条空闲**计时，完全不知道内屏被 DPMS 关掉了，所以自动熄屏 /
+合盖后触摸条会一直亮着。由 `apple-touchbar-dpms.service`（上层 `apple-touchbar.nix`）补上：
+
+- 每秒读内屏（`/sys/class/drm/card*-eDP-*/` 里 `status=connected` 那个）的 `dpms`
+- `Off`，或者没有可用的内屏 → 写 `idle_timeout=0`（mode 保持、显示关）
+- `On` → 写回 `-1`（常亮，驱动默认值）
+- 只在状态跳变时写一次；`Restart=always`；sysfs 不存在（模块没绑上）就什么都不做
+
+为什么轮询：`dpms` 属性变化不保证有 udev uevent，各合成器也没有统一的“熄屏”信号；1 Hz 读一个
+sysfs 文件的开销可忽略，换桌面环境不用改。
+
+`apple-ib-tb.c`（`appletb_update_touchbar_no_lock()`）里 `idle_timeout` 的语义：
+
+| idle_timeout | 效果 |
+| --- | --- |
+| `-2` | mode 和显示一起关 |
+| `-1` | 常亮 |
+| `0` | mode 开、显示关 |
+| `>0` | 空闲 N 秒后显示关 |
+
+显示关状态下触摸条被触碰时，驱动会发 dummy 事件**唤醒屏幕**（`appletb_handle_tb_report()`），
+屏幕亮 → 服务写回 `-1` → 触摸条随之点亮。
+
+验收：
+
+```bash
+systemctl status apple-touchbar-dpms
+journalctl -u apple-touchbar-dpms -f    # 熄屏时出现 "touch bar display -> off (panel dpms=Off)"
+cat /sys/bus/hid/devices/0003:05AC:8600.0001/idle_timeout   # 熄屏 0 / 亮屏 -1
+```
+
+坑：`/sys/class/drm/<conn>/dpms` 在这台内核上是**只读**（`-r--r--r--`），不能手写它来模拟测试；
+Plasma 6 的 `ScreenBrightnessControl` DBus 对象也没有可用方法。想看效果就让屏自然熄一次。
