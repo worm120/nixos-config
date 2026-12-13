@@ -6,7 +6,11 @@
 { pkgs, ... }:
 
 {
-  imports = [ ../wifi-brcm43602.nix ];
+  imports = [
+    ../wifi-brcm43602.nix
+    # T1（iBridge）触摸条：apple-ibridge + apple-ib-tb 预编译模块 + 加载服务
+    ../apple-touchbar.nix
+  ];
 
   networking.hostName = "nixos_mbp";
 
