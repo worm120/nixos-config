@@ -29,4 +29,27 @@
     # "can't find terminal definition for xterm-kitty"（sshd 的 set-environment 打印）
     kitty.terminfo
   ];
+
+  # btop 看 GPU（只在本机）：btop 1.4.7 读 AMD 只走 ROCm SMI 库（dlopen
+  # librocm_smi64.so），nixpkgs 的 btop 不带它，日志里就是
+  # "Failed to load librocm_smi64.so, AMD GPUs will not be detected"。
+  # 和 nixos_zn 同样的 overlay：把 rocm-smi 的 lib 注入 btop 的 LD_LIBRARY_PATH。
+  # 本机 GPU：AMD Radeon Pro 555（1002:67ef / gfx803，驱动内置屏幕）+ Intel HD 630。
+  # 注意 gfx803 太老：RSMI 取不到温度和功耗（btop 日志两条 WARNING），利用率和显存正常。
+  # Intel 那块 btop 不显示是另一个原因——i915 PMU 要 perf_event 权限，
+  # kernel.perf_event_paranoid=2 下非 root 会 "Intel GPU: Failed to initialize PMU"。
+  nixpkgs.overlays = [
+    (final: prev: {
+      btop = prev.symlinkJoin {
+        name = "btop";
+        paths = [ prev.btop ];
+        nativeBuildInputs = [ prev.makeWrapper ];
+        # GPU 名字 RSMI 给不出来（缺 libdrm_amdgpu 时会退化成 "GPU0"/"0x1002"），
+        # 显示名在 ~/.config/btop/btop.conf 的 custom_gpu_name0 里写死。
+        postBuild = ''
+          wrapProgram $out/bin/btop --prefix LD_LIBRARY_PATH : ${prev.rocmPackages.rocm-smi}/lib
+        '';
+      };
+    })
+  ];
 }
