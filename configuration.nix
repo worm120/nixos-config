@@ -22,6 +22,18 @@
     ];
   };
 
+  # nix-daemon 的 store 下载走本机 mihomo 代理（只代理 cache.nixos.org；
+  # 国内镜像已在 substituters 里排前面，直连更快，走 NO_PROXY 排除）。
+  # 注意：mihomo 是 zn 的用户级服务，zn 未登录时 127.0.0.1:7890 不监听。
+  systemd.services.nix-daemon.environment = {
+    http_proxy = "http://127.0.0.1:7890";
+    https_proxy = "http://127.0.0.1:7890";
+    HTTP_PROXY = "http://127.0.0.1:7890";
+    HTTPS_PROXY = "http://127.0.0.1:7890";
+    no_proxy = "localhost,127.0.0.1,mirrors.ustc.edu.cn,mirrors.tuna.tsinghua.edu.cn";
+    NO_PROXY = "localhost,127.0.0.1,mirrors.ustc.edu.cn,mirrors.tuna.tsinghua.edu.cn";
+  };
+
   nixpkgs.config.allowUnfree = true;
 
   hardware = {
