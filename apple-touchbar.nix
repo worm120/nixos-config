@@ -22,12 +22,14 @@ in
   systemd.services.apple-touchbar = {
     description = "Load apple-ibridge / apple-ib-tb for the T1 (iBridge) Touch Bar";
     wantedBy = [ "multi-user.target" ];
-    after = [ "multi-user.target" ];
+    # 注意：不能写 after = [ "multi-user.target" ] —— 它本身 wantedBy multi-user.target，
+    # 再反过来排在其后会和 apple-touchbar-dpms 构成 ordering cycle，
+    # systemd 会直接删掉本 unit 的 start job，模块不加载、触摸条黑屏。
+    # 只在真机器上跑（ConditionPathExists 属于 [Unit]，必须放 unitConfig）
+    unitConfig.ConditionPathExists = "/sys/firmware/acpi/tables/DSDT";
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      # 只在真机器上跑
-      ConditionPathExists = "/sys/firmware/acpi/tables/DSDT";
     };
     path = with pkgs; [ kmod coreutils gnugrep bash ];
     script = ''
