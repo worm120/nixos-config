@@ -14,6 +14,13 @@
 
   networking.hostName = "nixos_mbp";
 
+  # BCM43602 FEM 控制位补丁：每次加载 brcmfmac 时置位 chipcontrol bit4，
+  # 修复热重启后 5GHz 关联被固件拒绝（ASSOC-REJECT status_code=16）。
+  # 模块装到 updates/brcmfmac/，depmod 优先于内核自带版本。
+  boot.extraModulePackages = [
+    (pkgs.linuxPackages_latest.callPackage ../pkgs/brcmfmac-fem.nix { })
+  ];
+
   # T1 触控栏（2017 MacBookPro14,3）：固件已恢复（2026-12-13），USB 05ac:8600，
   # 摄像头随 uvcvideo 一起回来，触摸条由 ../apple-touchbar.nix 启用（已实测亮起可用）。
   # 历史包袱：../pkgs/apple-ib-drv.nix 是更干净的走法（derivation + udev 规则，

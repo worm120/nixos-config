@@ -1,0 +1,44 @@
+--- a/brcmfmac/pcie.c
++++ b/brcmfmac/pcie.c
+@@ -726,9 +726,41 @@
+ }
+ 
+ 
++/*
++ * MacBookPro14,2 / 14,3 5 GHz uses discrete FEM pins. That mode is bit 4 of
++ * ChipCommon chipcontrol (CCTRL4360_DISCRETE_FEMCTRL_MODE). EFI sets it on a
++ * cold boot. A power-on reset of the BCM43602 clears it, the firmware never
++ * sets it again, and every 5 GHz join ends as status 16 before a frame is
++ * sent. The watchdog reset preserves the bit, so put it back before the
++ * firmware starts. Same change as the wireless-next patch from Sergey Armodin.
++ */
++#define BRCMF_CC_CHIPCTL_4360_DISCRETE_FEMCTRL_MODE	BIT(4)
++
++static void brcmf_pcie_43602_apple_femctrl(struct brcmf_pciedev_info *devinfo)
++{
++	u32 val;
++
++	if (devinfo->pdev->subsystem_vendor != PCI_VENDOR_ID_APPLE)
++		return;
++
++	brcmf_pcie_select_core(devinfo, BCMA_CORE_CHIPCOMMON);
++	val = READCC32(devinfo, chipcontrol);
++	if (val & BRCMF_CC_CHIPCTL_4360_DISCRETE_FEMCTRL_MODE) {
++		pr_info("%s: BCM43602 chipcontrol 0x%08x, FEM pin mode already set\n",
++			__func__, val);
++		return;
++	}
++
++	pr_info("%s: BCM43602 chipcontrol 0x%08x, setting discrete FEM control mode\n",
++		__func__, val);
++	WRITECC32(devinfo, chipcontrol,
++		  val | BRCMF_CC_CHIPCTL_4360_DISCRETE_FEMCTRL_MODE);
++}
++
+ static int brcmf_pcie_enter_download_state(struct brcmf_pciedev_info *devinfo)
+ {
+ 	if (devinfo->ci->chip == BRCM_CC_43602_CHIP_ID) {
++		brcmf_pcie_43602_apple_femctrl(devinfo);
+ 		brcmf_pcie_select_core(devinfo, BCMA_CORE_ARM_CR4);
+ 		brcmf_pcie_write_reg32(devinfo, BRCMF_PCIE_ARMCR4REG_BANKIDX,
+ 				       5);
