@@ -156,7 +156,7 @@ lib.mkIf hyprEnable {
           hl.exec_cmd("xsettingsd -c $HOME/.config/xsettingsd/xsettingsd-hyprland.conf") -- X11 的 GTK：GDK 缩放=2（KDE 里是 kde-gtk-config 的 xsettingsd）
           hl.exec_cmd("fcitx5 -d --replace")                              -- 输入法（wayland 前端）
           hl.exec_cmd("${pkgs.hyprpolkitagent}/libexec/hyprpolkitagent")   -- polkit 认证代理
-          -- 通知改由 HyprPanel 的 astal notifd 提供（mako 会和它抢
+          -- 通知改由 Wayle 自带的通知中心提供（mako 会和它抢
           -- org.freedesktop.Notifications，所以这里不再自启 mako；mako/config 仍留着方便回退）
           hl.exec_cmd("wl-clip-persist --clipboard regular")               -- 剪贴板内容跨应用保留
           hl.exec_cmd("wl-paste --type text --watch cliphist store")       -- 剪贴板历史（文本）
@@ -262,9 +262,8 @@ lib.mkIf hyprEnable {
       hl.bind(mod .. " + Tab",         hl.dsp.window.cycle_next())
       hl.bind(mod .. " + SHIFT + Tab", hl.dsp.window.cycle_next({ next = false }))
       -- ALT+N：切通知 DND（临时恢复/再静音）；ALT+SHIFT+N：清掉当前所有
-      -- ALT+N：开/关 HyprPanel 的通知中心（DND 开关、清空按钮都在面板里；
-      -- 原 mako 的 ALT+SHIFT+N 清空通知已并入该面板，故删掉）
-      hl.bind(mod .. " + N",         hl.dsp.exec_cmd("${pkgs.astal.io}/bin/astal -i hyprpanel -t notificationsmenu"))
+      -- ALT+N：切通知 DND（Wayle 的通知中心在状态栏铃铛图标里点开）
+      hl.bind(mod .. " + N",         hl.dsp.exec_cmd("${pkgs.wayle}/bin/wayle notify dnd"))
 
       -- 工作区 1..10；加 SHIFT 是“把当前窗口丢过去”
       for i = 1, 10 do
@@ -456,51 +455,38 @@ lib.mkIf hyprEnable {
     invisible=1
   '';
 
-  # ---------- HyprPanel（替代 waybar 的整套 bar/控制中心）----------
-  # 试用阶段：waybar 配置先留着（nix 里没删），需要时 `systemctl --user start waybar` 即可回退。
-  programs.hyprpanel = {
+  # ---------- Wayle（替代 HyprPanel 的整套 bar/通知/控制中心）----------
+  # nixpkgs 26.11 移除了 ags/astal 生态，HyprPanel 不再可用；Wayle 是 nixpkgs 自带、
+  # home-manager 有模块的替代品。waybar 配置留着（enable=false），需要时可回退。
+  services.wayle = {
     enable = true;
-
-    # 刻意**不用** HM 的 settings：那会把 config.json 做成 /nix/store 的只读软链，
-    # HyprPanel 自己保存设置时报「符号链接的层数过多」。改成一次性种子：
-    # 首次激活落一份真实的 config.json，之后由 HyprPanel 自己的设置界面读写，
-    # 改完不用 rebuild（改回 nix 管理也能随时切回来）。
-    # mkForce {} 是必须的：HM 模块会给 settings 塞 bar.customModules.hypridle.*，
-    # 只要 settings 非空它就会把 config.json 做成 store 软链（进而每次 rebuild
-    # 覆盖掉 GUI 里改的设置）。mkForce {} → 不再生成该文件，交给 HyprPanel 自己管。
-    settings = lib.mkForce { };
+    settings = {
+      # 布局照搬原 HyprPanel 种子：左 dashboard/workspaces/windowtitle，
+      # 中 media，右 volume/network/bluetooth/cpu/ram/systray/notifications/clock
+      bar = {
+        location = "top";
+        layout = [
+          {
+            monitor = "*";
+            left = [ "dashboard" "hyprland-workspaces" "window-title" ];
+            center = [ "media" ];
+            right = [ "volume" "network" "bluetooth" "cpu" "ram" "systray" "notifications" "clock" ];
+          }
+        ];
+      };
+      modules = {
+        clock.format = "%m-%d %H:%M";
+        bluetooth.label-show = false;
+        network.label-show = false;
+        volume.label-show = true;
+      };
+    };
   };
 
-  home.activation.hyprpanelSeed = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    cfg="$HOME/.config/hyprpanel/config.json"
-    if [ ! -e "$cfg" ] || [ -L "$cfg" ]; then
-      run mkdir -p "$(dirname "$cfg")"
-      run cp -f ${pkgs.writeText "hyprpanel-seed.json" (builtins.toJSON {
-        # 必须显式写 hyprland：默认值 'gdk' 只有在会话里设了 GDK_SCALE 时才正确。
-        # 本会话没设 GDK_SCALE → HyprPanel 把 3840(物理) 当逻辑宽度算下拉菜单位置，
-        # 最右侧模块（时钟）的日历菜单会越出屏幕右边被裁掉（显示不全）。
-        scalingPriority = "hyprland";
-        bar = {
-          location = "top";
-          clock.format = "%m-%d %H:%M";
-          bluetooth.label = false;
-          network.label = false;
-          volume.label = true;
-          layouts."*" = {
-            left = [ "dashboard" "workspaces" "windowtitle" ];
-            middle = [ "media" ];
-            right = [ "volume" "network" "bluetooth" "cpu" "ram" "systray" "notifications" "clock" ];
-          };
-        };
-      })} "$cfg"
-      run chmod u+w "$cfg"
-    fi
-  '';
-
-  # HM 的 hyprpanel 模块把单元挂在 wayland.systemd.target（= graphical-session.target）上，
+  # HM 的 wayle 模块把单元挂在 wayland.systemd.target（= graphical-session.target）上，
   # 那样 Plasma 会话里也会冒出一条 bar；这里强制改挂 hyprland-session.target，
   # 与 waybar / hypridle 的做法保持一致。
-  systemd.user.services.hyprpanel = {
+  systemd.user.services.wayle = {
     Unit.PartOf = lib.mkForce [ "hyprland-session.target" ];
     Unit.After = lib.mkForce [ "hyprland-session.target" ];
     Unit.ConditionEnvironment = lib.mkForce "WAYLAND_DISPLAY";
@@ -549,7 +535,7 @@ lib.mkIf hyprEnable {
     </interface>
   '';
 
-  # 已改用 HyprPanel（见上）。切回 waybar：把 enable 改回 true + rebuild。
+  # 已改用 Wayle（见上）。切回 waybar：把 enable 改回 true + rebuild。
   programs.waybar = {
     enable = false;
     systemd = {

@@ -2,10 +2,10 @@
   description = "NixOS 配置：nixos_nuc（Intel NUC）/ nixos_zn（AMD 桌面机）/ nixos_mbp（MacBookPro14,3）";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/ecaf8a83c40db63582da00410062a799b8c2b308";
+    nixpkgs.url = "github:NixOS/nixpkgs/ef9d402eb3bb834877346d799f52ad1238c6c9f6";
     nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     plasma-manager = {
