@@ -1,6 +1,6 @@
 # 主机 nixos_zn（本机，AMD 桌面机）专属配置。
 # 共用配置见 ../configuration.nix；硬件/文件系统见 ../hardware-configuration.nix。
-{ pkgs-unstable, ... }:
+{ ... }:
 
 {
   networking.hostName = "nixos_zn";
@@ -52,9 +52,12 @@
     depends = [ "/mnt/endeavouros" ];
   };
 
+  # Steam 用系统 nixpkgs 的版本（不要指向 pkgs-unstable）：Steam 的 FHS 环境要和
+  # 宿主 /run/opengl-driver 的 Mesa 用同一套 glibc。旧 nixpkgs 的 steam 带着
+  # glibc 2.42，pressure-vessel 容器里加载宿主 Mesa 26.3（需要 GLIBC_2.43）失败
+  # → glXChooseVisual failed，启动即崩（26.11 升级后中招）。
   programs.steam = {
     enable = true;
-    package = pkgs-unstable.steam;
   };
 
   # Hyprland：与 Plasma 并存（SDDM 里多一个会话）。
