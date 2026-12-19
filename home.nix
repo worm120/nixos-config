@@ -41,10 +41,7 @@ in
     packages = [
       pkgs.blender
       pkgs.godot
-      # wechat：26.05 的 nixpkgs 固定点（2026-09-18）里还是 4.1.1.4，登录被提示“版本过低”，
-      # 所以用 pkgs/wechat 下从 nixpkgs nixos-26.11（ff8c1669）取的打包脚本（4.1.13.29）。
-      # 等 flake 的 nixpkgs 固定点追上来后，删掉 pkgs/wechat 换回 pkgs.wechat 即可。
-      (pkgs.callPackage ./pkgs/wechat/package.nix { })
+      pkgs.wechat
       pkgs.wezterm
       pkgs.telegram-desktop # Telegram 官方桌面客户端
       pkgs.home-manager
