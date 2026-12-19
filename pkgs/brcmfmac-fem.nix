@@ -8,7 +8,7 @@
 # 补丁位置：brcmf_pcie_enter_download_state() 开头调用
 # brcmf_pcie_43602_apple_femctrl()，只对 Apple 子系统（106b）的 43602 生效。
 #
-# 源码：Linux 7.2.6 的 drivers/net/wireless/broadcom/brcm80211/{brcmfmac,include}
+# 源码：Linux 7.3.9 的 drivers/net/wireless/broadcom/brcm80211/{brcmfmac,include}
 # （从 kernel.org 官方 tarball 取出，仅此两目录）＋ bcm43602-apple-femctrl.patch。
 # 只对这棵源码 build 出的模块，版本必须与内核一致；换内核后 nixpkgs 会重编
 # （kernel.dev 需在 store 里，首次会从 cache 拉 ~240MB，直连慢时给 nix-daemon 开代理）。
@@ -16,7 +16,7 @@
 
 stdenv.mkDerivation rec {
   pname = "brcmfmac-fem";
-  version = "unstable-2026-12-15-${kernel.version}";
+  version = "unstable-2026-12-19-${kernel.version}";
   name = "${pname}-${version}";
 
   src = ./brcmfmac-fem-src;
