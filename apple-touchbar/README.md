@@ -35,16 +35,23 @@ iBridge 自己跑界面（Esc / 亮度 / 键盘背光 / 媒体键），Linux 侧
 （NixOS 的 `/etc/systemd/system` 只读，加不了 drop-in）。手工把 NAR 拉下来之后，
 `nix copy --from file://…` 又过不了 reference/签名校验，路径进不了 store DB。
 
-所以这两个 `.ko` 是**在同一内核 7.2.6 的构建树里编出来的**，vermagic 与 `uname -r` 一致。
-代价：**内核升级后必须重编**（见下）。
+所以这两个 `.ko` 是**在当前内核的构建树里编出来的**，vermagic 与 `uname -r` 一致。
+代价：**内核升级后必须重编**（见下）。当前这对 `.ko` 对应 **7.3.9**。
 
-## 三个必需的补丁（kernel 6.x / 7.x）
+## 必需的补丁（kernel 6.x / 7.x）
 
 见 `0001-kernel-7.x.patch`：
 
 1. `apple-ibridge.c`：`appleib_report_fixup()` 返回类型 `__u8 *` → `const __u8 *`
 2. `apple-ibridge.c`：`struct acpi_driver` 删掉 `.owner`（6.x 起已移除）
 3. `apple-ibridge.c` / `apple-ib-tb.c` / `apple-ib-als.c`：`.remove` 回调改成 `void` 返回
+4. `apple-ibridge.c`（**7.3.9 起必需**）：内核整个删掉了 `struct acpi_driver` /
+   `acpi_bus_register_driver()` / `module_acpi_driver()`，只剩 `acpi_driver_match_device`。
+   于是驱动改成 `platform_driver` + `.acpi_match_table = appleib_acpi_match`（APP7777）：
+   ACPI 扫描会给 APP7777 自动建一个 platform 设备（`/sys/bus/platform/devices/APP7777:00`，
+   `firmware_node` 指回 ACPI 节点），`ACPI_COMPANION(&pdev->dev)` 取 ACPI 设备，
+   probe/remove 用 `platform_set_drvdata`/`platform_get_drvdata`，suspend/resume 用 `dev_get_drvdata`。
+   不改的话直接编不过：`struct acpi_driver 没有名为 name 的成员` 等一串。
 
 ## 重新编译（内核升级后）
 
@@ -53,16 +60,31 @@ iBridge 自己跑界面（Esc / 亮度 / 键盘背光 / 媒体键），Linux 侧
 nix build --impure --no-link --print-out-paths --expr \
   'let f = builtins.getFlake "/etc/nixos"; in f.nixosConfigurations.nixos_mbp.config.boot.kernelPackages.kernel.dev'
 
-# 2) 编译并自检 vermagic（产物直接覆盖本目录的两个 .ko）
-cd /etc/nixos/apple-touchbar
-sudo ./build.sh /nix/store/<...>-linux-7.2.6-dev/lib/modules/$(uname -r)/build
+# 2) 编译并自检 vermagic。本目录 root 所有，所以拷到可写目录里编，产物再拷回来。
+#    工具链版本要跟内核一致（gcc 16.2.0 / binutils / gnumake），pahole 也别漏：
+#    CONFIG_DEBUG_INFO_BTF 会在 make 的最后一步调它，缺了报 "pahole: 未找到命令"（错误 127）。
+W=~/tb-build; rm -rf "$W"; mkdir -p "$W"
+cp -r /etc/nixos/apple-touchbar/src /etc/nixos/apple-touchbar/build.sh "$W"/
+KDIR=/nix/store/<...>-linux-7.3.9-dev/lib/modules/7.3.9/build
+nix shell --impure --expr \
+  'let f = builtins.getFlake "/etc/nixos"; p = f.inputs.nixpkgs.legacyPackages.x86_64-linux;
+   in [ p.gcc p.gnumake p.binutils p.pahole ]' \
+  -c bash -c "cd '$W' && ./build.sh '$KDIR'"
+sudo cp "$W"/apple-ibridge.ko "$W"/apple-ib-tb.ko /etc/nixos/apple-touchbar/
 
 # 3) 生效
-sudo nixos-rebuild switch --flake /etc/nixos#nixos_mbp
+nixos-rebuild switch --flake /etc/nixos#nixos_mbp
+systemctl restart apple-touchbar apple-touchbar-dpms
 ```
 
 `build.sh` 只编 bridge + tb，中间文件丢进 `build/`（不入库），最后用 `modinfo` 校验
 vermagic 必须等于 `uname -r`。
+
+**踩过的坑**：内核升级但忘了重编时，症状只是"触摸条又不亮了"，
+`systemctl status apple-touchbar` 是 failed、journal 里
+`insmod: ERROR: could not insert module ...: Invalid module format`，
+`dmesg` 一行 `apple_ibridge: version magic '7.2.6 ...' should be '7.3.9 ...'`
+—— 驱动没加载，`.0001/.0002` 还挂在 `hid-generic` / `hid-sensor-hub` 上。
 
 ## 加载顺序（错一步就静默失败）
 

@@ -20,6 +20,10 @@ fi
   exit 1
 }
 
+# CONFIG_DEBUG_INFO_BTF=y：modfinal 阶段会调 pahole，缺了要到 make 最后一步才报错 127
+command -v pahole >/dev/null || \
+  echo "提示: 没找到 pahole —— BTF 步骤会失败（见 README「重新编译」）" >&2
+
 out="$here/build"
 rm -rf "$out"
 mkdir -p "$out"

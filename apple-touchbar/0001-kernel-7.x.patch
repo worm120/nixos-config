@@ -65,10 +65,18 @@ index 2b1763e..921ccd2 100644
  
  static const struct platform_device_id appletb_platform_ids[] = {
 diff --git a/apple-ibridge.c b/apple-ibridge.c
-index b6983e6..4fb503d 100644
+index b6983e6..0a720cc 100644
 --- a/apple-ibridge.c
 +++ b/apple-ibridge.c
-@@ -422,7 +422,7 @@ static int appleib_hid_event(struct hid_device *hdev, struct hid_field *field,
+@@ -49,6 +49,7 @@
+ #include <linux/mfd/core.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
++#include <linux/platform_device.h>
+ #include <linux/rculist.h>
+ #include <linux/slab.h>
+ #include <linux/srcu.h>
+@@ -422,7 +423,7 @@ static int appleib_hid_event(struct hid_device *hdev, struct hid_field *field,
  	return appleib_forward_int_op(hdev, appleib_hid_event_fwd, &args);
  }
  
@@ -77,14 +85,48 @@ index b6983e6..4fb503d 100644
  				  unsigned int *rsize)
  {
  	/* Some fields have a size of 64 bits, which according to HID 1.11
-@@ -843,13 +843,11 @@ static int appleib_probe(struct acpi_device *acpi)
+@@ -792,12 +793,16 @@ static struct appleib_device *appleib_alloc_device(struct acpi_device *acpi_dev)
+ 	return ib_dev;
+ }
+ 
+-static int appleib_probe(struct acpi_device *acpi)
++static int appleib_probe(struct platform_device *pdev)
+ {
++	struct acpi_device *acpi = ACPI_COMPANION(&pdev->dev);
+ 	struct appleib_device *ib_dev;
+ 	int i;
+ 	int ret;
+ 
++	if (!acpi)
++		return -ENODEV;
++
+ 	ib_dev = appleib_alloc_device(acpi);
+ 	if (IS_ERR_OR_NULL(ib_dev))
+ 		return PTR_ERR(ib_dev);
+@@ -813,7 +818,7 @@ static int appleib_probe(struct acpi_device *acpi)
+ 		ib_dev->subdevs[i].pdata_size = sizeof(ib_dev->dev_data);
+ 	}
+ 
+-	ret = devm_mfd_add_devices(&acpi->dev, PLATFORM_DEVID_NONE,
++	ret = devm_mfd_add_devices(&pdev->dev, PLATFORM_DEVID_NONE,
+ 				   ib_dev->subdevs, ARRAY_SIZE(ib_dev->subdevs),
+ 				   NULL, 0, NULL);
+ 	if (ret) {
+@@ -838,18 +843,16 @@ static int appleib_probe(struct acpi_device *acpi)
+ 		return ret;
+ 	}
+ 
+-	acpi->driver_data = ib_dev;
++	platform_set_drvdata(pdev, ib_dev);
+ 
  	return 0;
  }
  
 -static int appleib_remove(struct acpi_device *acpi)
-+static void appleib_remove(struct acpi_device *acpi)
++static void appleib_remove(struct platform_device *pdev)
  {
- 	struct appleib_device *ib_dev = acpi_driver_data(acpi);
+-	struct appleib_device *ib_dev = acpi_driver_data(acpi);
++	struct appleib_device *ib_dev = platform_get_drvdata(pdev);
  
  	hid_unregister_driver(&ib_dev->ib_driver);
 -
@@ -92,11 +134,50 @@ index b6983e6..4fb503d 100644
  }
  
  static int appleib_suspend(struct device *dev)
-@@ -898,7 +896,6 @@ MODULE_DEVICE_TABLE(acpi, appleib_acpi_match);
- static struct acpi_driver appleib_driver = {
- 	.name		= "apple-ibridge",
- 	.class		= "topcase", /* ? */
+@@ -857,7 +860,7 @@ static int appleib_suspend(struct device *dev)
+ 	struct appleib_device *ib_dev;
+ 	int rc;
+ 
+-	ib_dev = acpi_driver_data(to_acpi_device(dev));
++	ib_dev = dev_get_drvdata(dev);
+ 
+ 	rc = acpi_execute_simple_method(ib_dev->asoc_socw, NULL, 0);
+ 	if (ACPI_FAILURE(rc))
+@@ -872,7 +875,7 @@ static int appleib_resume(struct device *dev)
+ 	struct appleib_device *ib_dev;
+ 	int rc;
+ 
+-	ib_dev = acpi_driver_data(to_acpi_device(dev));
++	ib_dev = dev_get_drvdata(dev);
+ 
+ 	rc = acpi_execute_simple_method(ib_dev->asoc_socw, NULL, 1);
+ 	if (ACPI_FAILURE(rc))
+@@ -895,21 +898,17 @@ static const struct acpi_device_id appleib_acpi_match[] = {
+ 
+ MODULE_DEVICE_TABLE(acpi, appleib_acpi_match);
+ 
+-static struct acpi_driver appleib_driver = {
+-	.name		= "apple-ibridge",
+-	.class		= "topcase", /* ? */
 -	.owner		= THIS_MODULE,
- 	.ids		= appleib_acpi_match,
- 	.ops		= {
- 		.add		= appleib_probe,
+-	.ids		= appleib_acpi_match,
+-	.ops		= {
+-		.add		= appleib_probe,
+-		.remove		= appleib_remove,
+-	},
+-	.drv		= {
++static struct platform_driver appleib_driver = {
++	.probe		= appleib_probe,
++	.remove		= appleib_remove,
++	.driver		= {
++		.name		= "apple-ibridge",
++		.acpi_match_table = appleib_acpi_match,
+ 		.pm		= &appleib_pm,
+ 	},
+ };
+ 
+-module_acpi_driver(appleib_driver)
++module_platform_driver(appleib_driver)
+ 
+ MODULE_AUTHOR("Ronald Tschalär");
+ MODULE_DESCRIPTION("Apple iBridge driver");
