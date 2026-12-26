@@ -4,6 +4,7 @@
   lib,
   osConfig,
   pkgs,
+  pkgs-unstable,
   ...
 }:
 
@@ -11,7 +12,6 @@ let
   npmPrefix = "${config.home.homeDirectory}/.npm-global";
   codexVersion = "0.120.0";
   claudeCodeVersion = "latest";
-  openCodeVersion = "latest";
   codexPackageJson = "${npmPrefix}/lib/node_modules/@openai/codex/package.json";
   # Steam 自启动用的启动器：等 mihomo 的 7890 端口能连上再 exec steam。
   # 登录后 mihomo 通常 1 秒内就绪，所以实际上几乎不延迟；最多等 20s 兜底，
@@ -50,6 +50,7 @@ in
       pkgs.zsh-powerlevel10k
       pkgs.rustup
       pkgs.tree # 目录树
+      pkgs-unstable.opencode # OpenCode CLI（原先靠 npm 全局装 opencode-ai）
       pkgs.tree-sitter # nvim-treesitter 编译/安装 parser 需要（:TSInstall 依赖它）
       pkgs.nixd # Nix LSP（nixd 2.7.0）
       pkgs.nixfmt # nix 格式化（LazyVim nix extra -> conform.nvim；26.05 起 nixfmt-rfc-style 已合并入 nixfmt）
@@ -127,7 +128,6 @@ in
         if [ ! -f "${codexPackageJson}" ] || ! grep -Fq '"version": "${codexVersion}"' "${codexPackageJson}"; then
           ${pkgs.nodejs_24}/bin/npm install -g --no-fund --no-update-notifier "@openai/codex@${codexVersion}"
         ${pkgs.nodejs_24}/bin/npm install -g --no-fund --no-update-notifier "@anthropic-ai/claude-code@${claudeCodeVersion}"
-        ${pkgs.nodejs_24}/bin/npm install -g --no-fund --no-update-notifier "opencode-ai@${openCodeVersion}"
         fi
       '';
 

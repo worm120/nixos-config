@@ -39,6 +39,8 @@
           home-manager.sharedModules = [
             plasma-manager.homeModules.plasma-manager
           ];
+          # pkgs-unstable 由 specialArgs 传入系统模块；home-manager 模块默认拿不到，显式转发给 home.nix。
+          home-manager.extraSpecialArgs = { inherit (specialArgs) pkgs-unstable; };
           home-manager.useGlobalPkgs = true;
           home-manager.useUserPackages = true;
           home-manager.backupFileExtension = "hm-bak";
