@@ -48,6 +48,7 @@ in
       pkgs.zsh-powerlevel10k
       pkgs.rustup
       pkgs.tree # 目录树
+      pkgs.kdePackages.kmines # KDE 扫雷
       pkgs-unstable.opencode # OpenCode CLI（原先靠 npm 全局装 opencode-ai）
       pkgs.tree-sitter # nvim-treesitter 编译/安装 parser 需要（:TSInstall 依赖它）
       pkgs.nixd # Nix LSP（nixd 2.7.0）
