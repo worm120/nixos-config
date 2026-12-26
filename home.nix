@@ -10,9 +10,6 @@
 
 let
   npmPrefix = "${config.home.homeDirectory}/.npm-global";
-  codexVersion = "0.120.0";
-  claudeCodeVersion = "latest";
-  codexPackageJson = "${npmPrefix}/lib/node_modules/@openai/codex/package.json";
   # Steam 自启动用的启动器：等 mihomo 的 7890 端口能连上再 exec steam。
   # 登录后 mihomo 通常 1 秒内就绪，所以实际上几乎不延迟；最多等 20s 兜底，
   # 超时（比如 mihomo 没起来）也照常启动 Steam，不卡住自启动。
@@ -113,24 +110,6 @@ in
     };
 
     activation = {
-      installNodeGlobals = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        export HOME="${config.home.homeDirectory}"
-        export NPM_CONFIG_PREFIX="${npmPrefix}"
-        export PATH="${
-          lib.makeBinPath [
-            pkgs.nodejs_24
-            pkgs.git
-          ]
-        }:$NPM_CONFIG_PREFIX/bin:$PATH"
-
-        mkdir -p "$NPM_CONFIG_PREFIX"
-
-        if [ ! -f "${codexPackageJson}" ] || ! grep -Fq '"version": "${codexVersion}"' "${codexPackageJson}"; then
-          ${pkgs.nodejs_24}/bin/npm install -g --no-fund --no-update-notifier "@openai/codex@${codexVersion}"
-        ${pkgs.nodejs_24}/bin/npm install -g --no-fund --no-update-notifier "@anthropic-ai/claude-code@${claudeCodeVersion}"
-        fi
-      '';
-
       # Neovim 配置（LazyVim）：nix 管理"来源 + 首次落地"，首次 clone 到 ~/.config/nvim 后
       # 保持为本地可写 git 仓库。更新配置：git -C ~/.config/nvim pull（或直接改文件后 commit）。
       # 目录已存在且 origin 就是该仓库时不做任何事；origin 不是它（例如上游 LazyVim/starter 副本）
