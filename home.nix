@@ -30,6 +30,7 @@ in
     ./fcitx5.nix
     ./hyprland.nix # Hyprland 桌面；只在 NixOS 侧开了 programs.hyprland 的主机上生效（见文件内 osConfig 判断）
     ./wezterm.nix # wezterm 终端配置（显式中文回退字体，见文件内说明）
+    ./opencode.nix # OpenCode CLI 配置（模型/权限对齐 hermes，见文件内说明）
   ];
 
   home = {
