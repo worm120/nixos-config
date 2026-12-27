@@ -261,6 +261,15 @@
           Status = "default";
         };
       };
+
+      # 声明式管理 Firefox 插件：启动时按 ID 自动安装/更新（来源 AMO）
+      # 注意：UUID 形式的 ID 要带花括号；normal_installed = 用户可在 about:addons 里禁用
+      policies.ExtensionSettings = {
+        "{aecec67f-0d10-4fa7-b7c7-609a2db280cf}" = {
+          installation_mode = "normal_installed";
+          install_url = "https://addons.mozilla.org/firefox/downloads/latest/violentmonkey/latest.xpi";
+        };
+      };
     };
   };
 
