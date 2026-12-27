@@ -105,6 +105,9 @@ in
       ".npmrc".text = ''
         prefix=${npmPrefix}
       '';
+      # Violentmonkey 用户脚本：源文件在 /etc/nixos/userscripts/，部署到 ~/scripts。
+      # 下面的 userscripts 服务把 ~/scripts 挂在 127.0.0.1:8787，脚本的 @updateURL/@downloadURL 指向它。
+      "scripts/bilibili-toggle-speed.user.js".source = ./userscripts/bilibili-toggle-speed.user.js;
       ".local/share/fonts/0xProto" = {
         source = ./assets/fonts/0xProto;
         recursive = true;
@@ -320,6 +323,19 @@ in
         # nvim 里 C-h/j/k/l 留给编辑器本身，不映射成 tmux 窗格跳转
       '';
     };
+  };
+
+  # Violentmonkey 装/更新脚本用的只读静态服务（仅 127.0.0.1:8787）。
+  # Violentmonkey 的数据存在浏览器 profile 的 IndexedDB 里，nix 无法直接写入；
+  # 所以脚本源文件归 nix，浏览器侧按 URL 安装/检查更新（@updateURL 指向这里）。
+  systemd.user.services.userscripts = {
+    Unit.Description = "Userscripts static server (loopback only, for Violentmonkey)";
+    Service = {
+      ExecStart = "${pkgs.python3}/bin/python3 -m http.server 8787 --bind 127.0.0.1 --directory ${config.home.homeDirectory}/scripts";
+      Restart = "on-failure";
+      RestartSec = 3;
+    };
+    Install.WantedBy = [ "default.target" ];
   };
 
   systemd.user.services.mihomo = {
