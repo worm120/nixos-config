@@ -1,5 +1,5 @@
 {
-  description = "NixOS 配置：nixos_nuc（Intel NUC）/ nixos_zn（AMD 桌面机）/ nixos_mbp（MacBookPro14,3）";
+  description = "NixOS 配置：nixos_nuc（Intel NUC）/ nixos_zn（AMD 桌面机）/ nixos_mbp（MacBookPro14,3）/ vps-tokyo（Vultr 代理 VPS）";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/ef9d402eb3bb834877346d799f52ad1238c6c9f6";
@@ -13,6 +13,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -21,6 +25,7 @@
       nixpkgs-unstable,
       home-manager,
       plasma-manager,
+      disko,
       ...
     }:
     let
@@ -84,6 +89,14 @@
           ./hardware-configuration-mbp.nix
           ./hosts/nixos_mbp.nix
         ];
+        # Vultr 东京代理 VPS：独立最小系统，不共用桌面模块（configuration.nix/home.nix）
+        vps-tokyo = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          modules = [
+            disko.nixosModules.disko
+            ./hosts/vps-tokyo.nix
+          ];
+        };
       };
     };
 }
