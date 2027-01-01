@@ -113,6 +113,11 @@ in
         source = ./scripts/prune-nixos-generations.sh;
         executable = true;
       };
+      # 构建 /etc/nixos 配置（默认只 build 看差异，--switch 才生效），自动带代理。
+      ".local/bin/nixos-build.sh" = {
+        source = ./scripts/nixos-build.sh;
+        executable = true;
+      };
       ".local/share/fonts/0xProto" = {
         source = ./assets/fonts/0xProto;
         recursive = true;
