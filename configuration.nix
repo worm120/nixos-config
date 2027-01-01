@@ -216,6 +216,9 @@
 
   security.rtkit.enable = true;
 
+  # 三台机器共用：wheel 组（含 zn）sudo 免密
+  security.sudo.wheelNeedsPassword = false;
+
   fonts.packages = with pkgs; [
     noto-fonts
     noto-fonts-cjk-sans

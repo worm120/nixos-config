@@ -5,4 +5,8 @@
 
 {
   networking.hostName = "nixos_nuc";
+
+  # 仅本机：TP-LINK TL-WDN5200H 免驱版（RTL8811CU）插入后先是 0bda:1a2b 光驱模式，
+  # 需要 usb_modeswitch 切成 0bda:c811 的 WiFi 模式，之后主线 rtw88_8821cu 驱动接管。
+  hardware.usb-modeswitch.enable = true;
 }
