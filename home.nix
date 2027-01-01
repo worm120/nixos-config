@@ -108,6 +108,11 @@ in
       # Violentmonkey 用户脚本：源文件在 /etc/nixos/userscripts/，部署到 ~/scripts。
       # 下面的 userscripts 服务把 ~/scripts 挂在 127.0.0.1:8787，脚本的 @updateURL/@downloadURL 指向它。
       "scripts/bilibili-toggle-speed.user.js".source = ./userscripts/bilibili-toggle-speed.user.js;
+      # 清理 NixOS 系统代（保留最新 N 个 + 顺手清失效启动项 + GC）：源文件在 /etc/nixos/scripts/，装进 ~/.local/bin。
+      ".local/bin/prune-nixos-generations.sh" = {
+        source = ./scripts/prune-nixos-generations.sh;
+        executable = true;
+      };
       ".local/share/fonts/0xProto" = {
         source = ./assets/fonts/0xProto;
         recursive = true;
